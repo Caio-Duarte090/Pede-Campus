@@ -1,0 +1,158 @@
+.estoque-container {
+  padding: 32px 40px;
+  background-color: #fafafa;
+  min-height: 100%;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Cabeçalho */
+.estoque-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.estoque-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #1e1b4b;
+  margin: 0 0 6px 0;
+}
+
+.estoque-subtitle {
+  font-size: 14px;
+  color: #6b7280;
+  margin: 0;
+}
+
+/* Botão Atualizar Estoque */
+.btn-atualizar-estoque {
+  background: linear-gradient(90deg, #3b1d8f 0%, #c0264b 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(59, 29, 143, 0.2);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-atualizar-estoque:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.plus-icon {
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+/* Banner de Alerta */
+.estoque-alert-banner {
+  background-color: #fdf2f2;
+  border: 1px solid #f8d7da;
+  border-radius: 12px;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.alert-icon-wrapper {
+  font-size: 18px;
+}
+
+.alert-text-content {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: #721c24;
+  gap: 2px;
+}
+
+.alert-text-content strong {
+  font-weight: 700;
+}
+
+/* Card e Tabela */
+.estoque-table-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.estoque-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.estoque-table th {
+  background-color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ca3af;
+  letter-spacing: 0.5px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e5e7eb;
+  text-transform: uppercase;
+}
+
+.estoque-table td {
+  padding: 18px 24px;
+  font-size: 14px;
+  border-bottom: 1px solid #f3f4f6;
+  color: #374151;
+}
+
+.estoque-table tr:last-child td {
+  border-bottom: none;
+}
+
+.product-name {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.text-muted {
+  color: #6b7280;
+}
+
+/* Badges de Status */
+.badge-status {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge-success {
+  background-color: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.badge-warning {
+  background-color: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.badge-danger {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
