@@ -1,0 +1,527 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background-color: #ffffff;
+}
+
+.sidebar {
+  width: 230px;
+  height: 100vh;
+  border-right: 1px solid #eeeeee;
+  display: flex;
+  flex-direction: column;
+  padding: 25px;
+  position: fixed;
+  left: 0;
+  top: 0;
+}
+
+.log {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 55px;
+}
+
+.log h2 {
+  font-size: 19px;
+  color: #38205f;
+}
+
+.logo-icon {
+  font-size: 25px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-decoration: none;
+  color: #755d91;
+  padding: 13px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.menu-item:hover {
+  background-color: #f4eff8;
+}
+
+.menu-item.active {
+    background-color: #f0eaf5;
+    color: #48217a;
+    font-weight: bold;
+    border-left: 3px solid #b43e3e;
+}
+
+.notification {
+    width: 7px;
+    height: 7px;
+    background-color: #ffc400;
+    border-radius: 50%;
+    margin-left: auto;
+}
+
+.company-card {
+    margin-top: auto;
+    border: 1px solid #f0dc87;
+    border-radius: 15px;
+    padding: 15px;
+    background-color: #fffdf4;
+}
+
+.company-card h3 {
+    color: #38205f;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.company-card p {
+    color: #887b98;
+    font-size: 12px;
+    margin-bottom: 15px;
+}
+
+.company-card a {
+    display: block;
+    color: #57327f;
+    font-size: 12px;
+    margin-top: 10px;
+}
+
+#root {
+    width: 100%;
+    min-height: 100vh;
+}
+
+
+/* CABEÇALHO */
+
+.header {
+    height: 67px;
+    width: calc(100% - 230px);
+    margin-left: 230px;
+    padding: 0 30px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    border-bottom: 1px solid #eeeeee;
+    background-color: #ffffff;
+}
+
+/* LOCALIZAÇÃO */
+
+.campus-location {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #38205f;
+}
+
+.location-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background-color: #f2edf7;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 22px;
+}
+
+.campus-location div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.campus-location small {
+    color: #927da9;
+    font-size: 11px;
+}
+
+.campus-location strong {
+    font-size: 13px;
+}
+
+/* BOTÕES */
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.header-actions button {
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 11px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.login-button {
+    background-color: white;
+    border: 1px solid #ded5e7;
+    color: #48217a;
+}
+
+.company-button {
+    background-color: #ffc400;
+    border: none;
+    color: #38205f;
+}
+
+.notification-button {
+    background-color: white;
+    border: 1px solid #ded5e7;
+    color: #48217a;
+}
+
+.cart-button {
+    background-color: #51228a;
+    border: none;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.cart-count {
+    background-color: white;
+    color: #51228a;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+
+/* CONTEÚDO PRINCIPAL */
+
+.main-content {
+    margin-left: 230px;
+    padding: 35px 40px;
+    min-height: calc(100vh - 67px);
+    background-color: #ffffff;
+}
+
+/* TÍTULO */
+
+.page-title {
+    margin-bottom: 28px;
+}
+
+.page-title h1 {
+    font-size: 32px;
+    color: #321c50;
+    margin-bottom: 10px;
+}
+
+.page-title p {
+    font-size: 16px;
+    color: #887b98;
+}
+
+/* CARTÃO DE ACOMPANHAMENTO */
+
+.tracking-card {
+    width: 100%;
+    max-width: 850px;
+    padding: 24px;
+    border: 1px solid #eeeeee;
+    border-radius: 16px;
+}
+
+/* PREVISÃO */
+
+.preparation-time {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 15px;
+    background-color: #faf7fc;
+    border-radius: 13px;
+    margin-bottom: 25px;
+}
+
+.clock-icon {
+    width: 45px;
+    height: 45px;
+    background-color: #51228a;
+    color: white;
+    border-radius: 12px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 25px;
+}
+
+.preparation-time div:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.preparation-time small {
+    font-size: 10px;
+    color: #887b98;
+}
+
+.preparation-time strong {
+    font-size: 14px;
+    color: #321c50;
+}
+
+/* LINHA DO TEMPO */
+
+.timeline {
+    padding-left: 0;
+}
+
+.timeline-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    min-height: 63px;
+    position: relative;
+}
+
+/* Linha que conecta as etapas */
+
+.timeline-item:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 27px;
+    height: 36px;
+    width: 1px;
+    background-color: #d9d0e2;
+}
+
+/* Círculos das etapas */
+
+.timeline-icon {
+    width: 25px;
+    height: 25px;
+    border: 1px solid #d9d0e2;
+    border-radius: 50%;
+    background-color: white;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 12px;
+}
+
+/* Etapa concluída */
+
+.timeline-item.completed .timeline-icon {
+    background-color: #51228a;
+    color: white;
+    border-color: #51228a;
+}
+
+/* Etapa atual */
+
+.timeline-item.current .timeline-icon {
+    background-color: #ffc400;
+    color: #321c50;
+    border-color: #ffc400;
+}
+
+.timeline-text {
+    padding-top: 3px;
+}
+
+.timeline-text strong {
+    color: #321c50;
+    font-size: 13px;
+}
+
+.timeline-text p {
+    color: #9588a3;
+    font-size: 11px;
+    margin-top: 7px;
+}
+
+
+/* CARTÃO DE RETIRADA */
+
+.pickup-card {
+    width: 100%;
+    padding: 25px;
+    border: 1px solid #eeeeee;
+    border-radius: 16px;
+    background-color: #ffffff;
+    height: fit-content;
+}
+
+/* TÍTULO */
+
+.pickup-header {
+    text-align: center;
+    margin-bottom: 18px;
+}
+
+.pickup-header small {
+    color: #a34a4a;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+}
+
+/* CÓDIGO */
+
+.pickup-number {
+    background-color: #fffdf2;
+    border: 1px dashed #e9c84d;
+    border-left: 5px solid #b43e3e;
+    border-radius: 13px;
+
+    padding: 22px;
+    text-align: center;
+
+    color: #51228a;
+    font-size: 34px;
+    font-weight: bold;
+    letter-spacing: 5px;
+}
+
+/* INSTRUÇÃO */
+
+.pickup-instruction {
+    font-size: 14px;
+    color: #51228a;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.5;
+    margin: 16px 0 22px;
+}
+
+/* INFORMAÇÕES */
+
+.pickup-information {
+    border-top: 1px solid #eeeeee;
+    margin-top: 15px;
+}
+
+.information-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 0;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.information-item > span {
+    color: #51228a;
+    font-size: 21px;
+}
+
+.information-item div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.information-item small {
+    color: #9588a3;
+    font-size: 10px;
+}
+
+.information-item strong {
+    color: #321c50;
+    font-size: 11px;
+}
+
+/* BOTÃO */
+
+.back-button {
+    width: 100%;
+    padding: 11px;
+    margin-top: 15px;
+
+    border: 1px solid #ded5e7;
+    border-radius: 10px;
+
+    background-color: white;
+    color: #51228a;
+
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.back-button:hover {
+    background-color: #f7f2fa;
+}
+
+
+/* ORGANIZAÇÃO DOS CARTÕES */
+
+.order-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 2.3fr) minmax(280px, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.tracking-card {
+    width: 100%;
+    max-width: none;
+    padding: 24px;
+    border: 1px solid #eeeeee;
+    border-radius: 16px;
+    background-color: white;
+}
+
+/* ADAPTAÇÃO PARA TELAS MENORES */
+
+@media (max-width: 850px) {
+    .order-panels {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* NOTIFICAÇÃO DE PEDIDO PRONTO */
+
+.order-notification {
+    background-color: #f2edf7;
+    border-left: 5px solid #51228a;
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 25px;
+}
+
+.order-notification strong {
+    color: #51228a;
+    font-size: 16px;
+}
+
+.order-notification p {
+    color: #665477;
+    font-size: 14px;
+    margin-top: 8px;
+}
