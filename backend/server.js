@@ -49,6 +49,9 @@ app.get("/api/pedidos/:id", async (req, res) => {
 
         const pedido = resultado.rows[0];
 
+        // Gerar número de exibição do pedido
+        const numeroPedido = `PC-${String(pedido.id_pedido).padStart(4, "0")}`;
+
         // Buscar os produtos do pedido
         const produtos = await pool.query(
             `SELECT
@@ -65,6 +68,7 @@ app.get("/api/pedidos/:id", async (req, res) => {
 
         res.json({
             id: pedido.id_pedido,
+            numeroPedido: numeroPedido,
             valorTotal: pedido.valor_total,
             status: pedido.status_preparo,
             statusPedido: pedido.status,

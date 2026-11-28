@@ -138,6 +138,10 @@ function OrderTracking() {
             )}
 
             <div className="page-title">
+                <small className="order-number">
+                    PEDIDO #{pedido.numeroPedido}
+                </small>
+
                 <h1>Acompanhe seu pedido</h1>
                 <p>{mensagemStatus}</p>
             </div>

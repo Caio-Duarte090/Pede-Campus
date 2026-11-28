@@ -3,37 +3,35 @@ function Sidebar() {
     return (
         <aside className="sidebar">
 
-            {/* Logo */}
             <div className="logo">
-                <span className="logo-icon"></span>
-                <h2>Pede Campus</h2>
+                <h2>PedeCampus</h2>
             </div>
 
             <nav className="menu">
 
                 <a href="/painel" className="menu-item">
-                    <span>▥</span>
+                    <img src="/icons/painel.svg" alt="" />
                     Meu painel
                 </a>
 
                 <a href="/inicio" className="menu-item">
-                    <span>⌂</span>
+                    <img src="/icons/inicio.svg" alt="" />
                     Início
                 </a>
 
                 <a href="/pedidos" className="menu-item active">
-                    <span>▤</span>
+                    <img src="/icons/pedidos.svg" alt="" />
                     Meus pedidos
                     <span className="notification"></span>
                 </a>
 
                 <a href="/selos" className="menu-item">
-                    <span>♙</span>
+                    <img src="/icons/selos.svg" alt="" />
                     Meus selos
                 </a>
 
                 <a href="/perfil" className="menu-item">
-                    <span>♙</span>
+                    <img src="/icons/perfil.svg" alt="" />
                     Meu perfil
                 </a>
 
