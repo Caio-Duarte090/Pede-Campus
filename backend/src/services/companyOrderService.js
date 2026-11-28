@@ -46,7 +46,7 @@ export async function listCompanyOrders({ companyId, query }) {
        LEFT JOIN PRODUTO pr ON pr.id_produto = ip.FK_PRODUTO_id_produto
       WHERE p.FK_ESTABELECIMENTO_id_empresa = $1
         AND p.status_preparo = ANY($2::varchar[])
-        AND p.status <> 'cancelado'
+        AND p.status NOT IN ('cancelado', 'concluido', 'pronto')
       GROUP BY p.id_pedido, c.nome
       ORDER BY p.data_hora_pedido ASC, p.id_pedido ASC
       LIMIT $3 OFFSET $4`,
@@ -101,6 +101,7 @@ export async function updateCompanyOrderPreparation({ companyId, orderId, nextSt
     if (!current.rowCount) throw new CompanyOrderError(404, 'Order not found');
     const { status: paymentStatus, preparationStatus } = current.rows[0];
     if (paymentStatus === 'cancelado') throw new CompanyOrderError(409, 'Canceled orders cannot be prepared');
+    if (paymentStatus === 'concluido' || paymentStatus === 'pronto') throw new CompanyOrderError(409, 'Completed orders cannot be prepared');
     if (preparationStatus === nextStatus) {
       await client.query('COMMIT');
       return { orderId, preparationStatus, changed: false };

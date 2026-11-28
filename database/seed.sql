@@ -39,13 +39,16 @@ VALUES
     (6, 'Água mineral, 500 ml', 'Água mineral', 'Bebida', 30, 3.50, 3);
 
 INSERT INTO PEDIDO
-    (id_pedido, valor_total, codigo_retirada, data_hora_pedido, status, FK_CLIENTE_id_cliente, FK_ESTABELECIMENTO_id_empresa, FK_PROMOCAO_id_promocao)
+    (id_pedido, valor_total, codigo_retirada, data_hora_pedido, status, FK_CLIENTE_id_cliente, FK_ESTABELECIMENTO_id_empresa, FK_PROMOCAO_id_promocao, status_preparo)
 VALUES
-    (1, 18.00, 'RET-1001', TIMESTAMP '2026-04-10 09:15:00', 'concluido', 1, 1, 1),
-    (2, 14.50, 'RET-1002', TIMESTAMP '2026-04-10 10:05:00', 'em_preparo', 2, 2, 2),
-    (3, 21.50, 'RET-1003', TIMESTAMP '2026-04-11 12:30:00', 'concluido', 3, 3, NULL),
-    (4, 12.50, 'RET-1004', TIMESTAMP '2026-04-12 15:45:00', 'aguardando_pagamento', 1, 1, NULL),
-    (5, 10.00, 'RET-1005', TIMESTAMP '2026-04-12 08:20:00', 'cancelado', 4, 2, NULL);
+    (1, 18.00, 'RET-1001', TIMESTAMP '2026-04-10 09:15:00', 'concluido', 1, 1, 1, 'pronto'),
+    (2, 14.50, 'RET-1002', TIMESTAMP '2026-04-10 10:05:00', 'em_preparo', 2, 2, 2, 'em_preparo'),
+    (3, 21.50, 'RET-1003', TIMESTAMP '2026-04-11 12:30:00', 'concluido', 3, 3, NULL, 'pronto'),
+    (4, 12.50, 'RET-1004', TIMESTAMP '2026-04-12 15:45:00', 'aguardando_pagamento', 1, 1, NULL, 'recebido'),
+    (5, 10.00, 'RET-1005', TIMESTAMP '2026-04-12 08:20:00', 'cancelado', 4, 2, NULL, 'cancelado');
+
+INSERT INTO PEDIDO_STATUS_HISTORICO (FK_PEDIDO_id_pedido, status_preparo, ator_tipo, data_hora_status)
+SELECT id_pedido, status_preparo, 'sistema', data_hora_pedido FROM PEDIDO;
 
 INSERT INTO ITEM_PEDIDO
     (id_item_pedido, quantidade, preco_unitario, FK_PRODUTO_id_produto, FK_PEDIDO_id_pedido)

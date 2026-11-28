@@ -8,6 +8,7 @@ import './checkout.css'
 function CheckoutPage({ onBack }) {
   const { items, clearCart } = useCart()
   const cart = reviewCart(items)
+  const [storeId] = useState(cart.companyId)
   const [order, setOrder] = useState(null)
   const [pending, setPending] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('pix')
@@ -58,6 +59,8 @@ function CheckoutPage({ onBack }) {
     }
   }
 
+  const backToStore = () => onBack(storeId, false)
+  const backToCart = () => onBack(storeId, true)
   const isCanceled = order?.status === 'canceled' || order?.status === 'cancelled' || order?.status === 'cancelado'
   const canCancel = ['pending', 'awaiting_payment', 'aguardando_pagamento'].includes(String(order?.status).toLowerCase())
 
@@ -93,24 +96,28 @@ function CheckoutPage({ onBack }) {
               {cancelError && <p className="checkout__error" role="alert">{cancelError}</p>}
             </div>
           )}
-          <button type="button" className="checkout__button checkout__button--secondary" onClick={onBack}>Voltar à loja</button>
+          <button type="button" className="checkout__button checkout__button--secondary" onClick={backToStore}>Voltar à loja</button>
         </section>
       ) : cart.status === 'empty' ? (
-        <section className="checkout__empty" role="status"><h2>Seu carrinho está vazio</h2><p>Adicione itens antes de finalizar o pedido.</p><button className="checkout__button checkout__button--secondary" onClick={onBack} type="button">Voltar à loja</button></section>
+        <section className="checkout__empty" role="status"><h2>Seu carrinho está vazio</h2><p>Adicione itens antes de finalizar o pedido.</p><button className="checkout__button checkout__button--secondary" onClick={backToStore} type="button">Voltar à loja</button></section>
       ) : cart.status !== 'ready' ? (
-        <section className="checkout__empty"><p className="checkout__error" role="alert">{cart.message || 'Os dados do carrinho precisam ser revisados.'}</p><button className="checkout__button checkout__button--secondary" onClick={onBack} type="button">Voltar ao carrinho</button></section>
+        <section className="checkout__empty"><p className="checkout__error" role="alert">{cart.message || 'Os dados do carrinho precisam ser revisados.'}</p><button className="checkout__button checkout__button--secondary" onClick={backToCart} type="button">Voltar ao carrinho</button></section>
       ) : (
         <div className="checkout__layout">
           <section className="checkout__payment-card" aria-labelledby="payment-title">
             <p className="checkout__label">FORMA DE PAGAMENTO</p>
             <h2 id="payment-title">Como você quer pagar?</h2>
             <div className="checkout__payment-options" role="radiogroup" aria-labelledby="payment-title">
-              <button type="button" role="radio" aria-checked={paymentMethod === 'pix'} className={`checkout__payment-option${paymentMethod === 'pix' ? ' is-selected' : ''}`} onClick={() => setPaymentMethod('pix')}>
-                <span className="checkout__method-icon">P</span><span className="checkout__method-copy"><strong>Pix</strong><small>Aprovação imediata</small></span><span className="checkout__radio" aria-hidden="true">{paymentMethod === 'pix' ? '✓' : ''}</span>
-              </button>
-              <button type="button" role="radio" aria-checked={paymentMethod === 'cartao'} className={`checkout__payment-option${paymentMethod === 'cartao' ? ' is-selected' : ''}`} onClick={() => setPaymentMethod('cartao')}>
+              <label className={`checkout__payment-option${paymentMethod === 'pix' ? ' is-selected' : ''}`}>
+                <input className="checkout__payment-input" type="radio" name="payment-method" value="pix"
+                  checked={paymentMethod === 'pix'} disabled={pending} onChange={(event) => setPaymentMethod(event.target.value)} />
+                <span className="checkout__method-icon">P</span><span className="checkout__method-copy"><strong>Pix</strong><small>Transferência via Pix</small></span><span className="checkout__radio" aria-hidden="true">{paymentMethod === 'pix' ? '✓' : ''}</span>
+              </label>
+              <label className={`checkout__payment-option${paymentMethod === 'cartao' ? ' is-selected' : ''}`}>
+                <input className="checkout__payment-input" type="radio" name="payment-method" value="cartao"
+                  checked={paymentMethod === 'cartao'} disabled={pending} onChange={(event) => setPaymentMethod(event.target.value)} />
                 <span className="checkout__method-icon">C</span><span className="checkout__method-copy"><strong>Cartão</strong><small>Crédito ou débito</small></span><span className="checkout__radio" aria-hidden="true">{paymentMethod === 'cartao' ? '✓' : ''}</span>
-              </button>
+              </label>
             </div>
             <p className="checkout__payment-hint"><span className="checkout__method-icon" aria-hidden="true">{paymentMethod === 'pix' ? 'P' : 'C'}</span><span>{paymentMethod === 'pix' ? 'O Pix será registrado como pendente. A geração do código depende da integração do provedor de pagamento.' : 'O cartão será registrado como pendente. A cobrança depende da integração do provedor de pagamento.'}</span></p>
           </section>
@@ -125,7 +132,7 @@ function CheckoutPage({ onBack }) {
               </li>)}
             </ul>
             {error && <p className="checkout__error" role="alert">{error}</p>}
-            <div className="checkout__actions"><button type="button" className="checkout__button checkout__button--secondary" onClick={onBack}>Voltar ao carrinho</button><button type="button" className="checkout__button" disabled={!cart.canSubmit || pending} onClick={submitOrder}>{pending ? 'Confirmando…' : 'Confirmar pedido'}</button></div>
+            <div className="checkout__actions"><button type="button" className="checkout__button checkout__button--secondary" onClick={backToCart}>Voltar ao carrinho</button><button type="button" className="checkout__button" disabled={!cart.canSubmit || pending} onClick={submitOrder}>{pending ? 'Confirmando…' : 'Confirmar pedido'}</button></div>
             {pending && <p className="checkout__loading" role="status">Enviando seu pedido com segurança…</p>}
             <p className="checkout__secure-note">Ao enviar, o servidor valida novamente o preço e o estoque.</p>
           </section>

@@ -39,8 +39,9 @@ function AppContent() {
     navigate('/checkout')
   }
 
-  function returnFromPayment() {
-    navigate(items[0] ? '/estabelecimentos/' + items[0].companyId : '/')
+  function returnFromPayment(storeId, reopenCart) {
+    navigate(storeId ? '/estabelecimentos/' + storeId : '/')
+    if (reopenCart) openCart()
   }
 
   return (
