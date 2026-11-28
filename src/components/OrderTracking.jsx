@@ -1,73 +1,94 @@
-import { useEffect, useState, useRef } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import PickupCode from "./PickupCode";
+import { buscarPedido } from "../services/api";
 
 function OrderTracking() {
     const [pedido, setPedido] = useState(null);
     const [erro, setErro] = useState("");
     const [aviso, setAviso] = useState("");
-    const statusAnterior = useRef("");
+    const [carregando, setCarregando] = useState(true);
 
-    
+    const statusAnterior = useRef("");
+    const pedidoId = 2;
+
     useEffect(() => {
+        let ativo = true;
 
         async function carregarPedido() {
             try {
-                const response = await fetch(
-                    "http://localhost:3000/api/pedidos/1"
-                );
+                const dados = await buscarPedido(pedidoId);
 
-                if (!response.ok) {
-                    throw new Error("Erro ao buscar pedido.");
-                }
+                if (!ativo) return;
 
-                const dados = await response.json();
-
-                //Verifica se o pedido acabou de ficar pronto
-                if(
+                if (
                     statusAnterior.current !== "" &&
-                    statusAnterior.current !== "pronto_para_retirada" &&
-                    dados.status === "pronto_para_retirada"
-                ){
-                    setAviso("Seu pedido está pronto! Já pode realizar a retirada.");
+                    statusAnterior.current !== "pronto" &&
+                    dados.status === "pronto"
+                ) {
+                    setAviso(
+                        "Seu pedido está pronto! Já pode realizar a retirada."
+                    );
                 }
 
                 statusAnterior.current = dados.status;
-
                 setPedido(dados);
                 setErro("");
-
             } catch (error) {
-                setErro("Não foi possível conectar ao servidor.");
+                if (ativo) {
+                    setErro(
+                        error.message ||
+                        "Não foi possível conectar ao servidor."
+                    );
+                }
+            } finally {
+                if (ativo) {
+                    setCarregando(false);
+                }
             }
         }
 
-        // Primeira consulta
         carregarPedido();
 
-        // Consultas a cada 5 segundos
-        const intervalo = setInterval(() => {
-        carregarPedido();
-        }, 5000);
+        const intervalo = setInterval(carregarPedido, 10000);
 
-        return () => clearInterval(intervalo);
-
+        return () => {
+            ativo = false;
+            clearInterval(intervalo);
+        };
     }, []);
 
-
-    if(erro && !pedido){
-        return <p>{erro}</p>;
+    if (carregando && !pedido) {
+        return (
+            <main className="main-content">
+                <p>Carregando acompanhamento do pedido...</p>
+            </main>
+        );
     }
 
-    if(!pedido) {
-        return <p>Carregando acompanhamento do pedido...</p>;
+    if (erro && !pedido) {
+        return (
+            <main className="main-content">
+                <div className="page-title">
+                    <h1>Acompanhe seu pedido</h1>
+                    <p>{erro}</p>
+                </div>
+
+                <button
+                    className="back-button"
+                    onClick={() => window.location.reload()}
+                >
+                    Tentar novamente
+                </button>
+            </main>
+        );
     }
 
-    //Etapas do pedido
     const etapas = [
         {
-            status: "pedido_confirmado",
-            titulo: "Pedido confirmado",
-            descricao: "Seu pedido foi confirmado."
+            status: "recebido",
+            titulo: "Pedido recebido",
+            descricao: "Seu pedido foi recebido pelo estabelecimento."
         },
         {
             status: "em_preparo",
@@ -75,109 +96,126 @@ function OrderTracking() {
             descricao: "A cozinha está preparando seu pedido."
         },
         {
-            status: "pronto_para_retirada",
+            status: "pronto",
             titulo: "Pronto para retirada",
             descricao: "Seu pedido está disponível no balcão."
-        },
-        {
-            status: "retirado",
-            titulo: "Pedido retirado",
-            descricao: "Você já retirou seu pedido."
         }
     ];
+
+    const cancelado = pedido.status === "cancelado";
 
     const indiceAtual = etapas.findIndex(
         (etapa) => etapa.status === pedido.status
     );
 
+    let mensagemStatus = "";
+
+    if (cancelado) {
+        mensagemStatus = "Seu pedido foi cancelado.";
+    } else if (pedido.status === "pronto") {
+        mensagemStatus = "Seu pedido está pronto! Já pode realizar a retirada.";
+    } else if (pedido.status === "em_preparo") {
+        mensagemStatus = "A cozinha está preparando seu pedido.";
+    } else {
+        mensagemStatus = "Seu pedido foi recebido e aguarda preparação.";
+    }
+
     return (
         <main className="main-content">
 
-            {aviso &&  pedido.status !== "retirado" &&(
+            {aviso && pedido.status === "pronto" && (
                 <div className="order-notification">
                     <strong>🎉 Pedido pronto!</strong>
                     <p>{aviso}</p>
                 </div>
             )}
 
+            {erro && (
+                <div className="order-notification">
+                    <strong>Atenção</strong>
+                    <p>{erro} Tentaremos consultar novamente.</p>
+                </div>
+            )}
+
             <div className="page-title">
                 <h1>Acompanhe seu pedido</h1>
-                <p>
-                    {pedido.status === "retirado"
-                    ? "Seu pedido já foi retirado. Obrigado por comprar conosco!"
-                    : pedido.status === "pronto_para_retirada"
-                    ? "Seu pedido está pronto! Já pode realizar a retirada."
-                    : pedido.status === "em_preparo"
-                    ? "A cozinha está preparando seu pedido. Acompanhe cada etapa."
-                    : "Seu pedido foi confirmado. Em breve começará a preparação."}
-                </p>
+                <p>{mensagemStatus}</p>
             </div>
 
             <div className="order-panels">
 
                 <section className="tracking-card">
 
-                    {pedido.status === "retirado" ? (
-                        <div className="preparation-time">
-                            <div className="clock-icon">✓</div>
+                    <div className="preparation-time">
+                        <div className="clock-icon">
+                            {cancelado
+                                ? "!"
+                                : pedido.status === "pronto"
+                                ? "✓"
+                                : "◷"}
+                        </div>
 
-                            <div>
-                                <small>STATUS DO PEDIDO</small>
-                                <strong>Pedido retirado com sucesso!</strong>
-                            </div>
+                        <div>
+                            <small>STATUS DO PEDIDO</small>
+                            <strong>
+                                {cancelado
+                                    ? "Pedido cancelado"
+                                    : pedido.status === "pronto"
+                                    ? "Pronto para retirada!"
+                                    : pedido.status === "em_preparo"
+                                    ? "Seu pedido está em preparo"
+                                    : "Aguardando preparação"}
+                            </strong>
+                        </div>
+                    </div>
+
+                    {cancelado ? (
+                        <div className="order-notification">
+                            <strong>Pedido cancelado</strong>
+                            <p>
+                                Entre em contato com o estabelecimento
+                                caso tenha dúvidas.
+                            </p>
                         </div>
                     ) : (
-                        <div className="preparation-time">
-                            <div className="clock-icon">◷</div>
+                        <div className="timeline">
+                            {etapas.map((etapa, index) => {
+                                let classe = "";
 
-                            <div>
-                                <small>PREVISÃO</small>
-                                <strong>Pronto em {pedido.previsao}</strong>
-                            </div>
+                                if (index < indiceAtual) {
+                                    classe = "completed";
+                                } else if (index === indiceAtual) {
+                                    classe = "current";
+                                }
+
+                                return (
+                                    <div
+                                        className={`timeline-item ${classe}`}
+                                        key={etapa.status}
+                                    >
+                                        <div className="timeline-icon">
+                                            {index < indiceAtual
+                                                ? "✓"
+                                                : index === indiceAtual
+                                                ? "●"
+                                                : ""}
+                                        </div>
+
+                                        <div className="timeline-text">
+                                            <strong>{etapa.titulo}</strong>
+                                            <p>{etapa.descricao}</p>
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
 
-                    <div className="timeline">
-
-                        {etapas.map((etapa, index) => {
-
-                            let classe = "";
-
-                            if (index < indiceAtual) {
-                                classe = "completed";
-                            } else if (index === indiceAtual) {
-                                classe = "current";
-                            }
-
-                            return (
-                                <div
-                                    className={`timeline-item ${classe}`}
-                                    key={etapa.status}
-                                >
-                                    <div className="timeline-icon">
-                                        {index < indiceAtual
-                                            ? "✓"
-                                            : index === indiceAtual
-                                            ? "●"
-                                            : ""}
-                                    </div>
-
-                                    <div className="timeline-text">
-                                        <strong>{etapa.titulo}</strong>
-                                        <p>{etapa.descricao}</p>
-                                    </div>
-                                </div>
-                            );
-                        })}
-
-                    </div>
-
                 </section>
 
-                <PickupCode pedido={pedido}/>
+                <PickupCode pedido={pedido} />
 
             </div>
-
         </main>
     );
 }

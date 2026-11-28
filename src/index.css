@@ -1,8 +1,12 @@
 
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
 :root {
-    font-family: Arial, sans-serif;
+    font-family: 'Poppins', Arial, sans-serif;
     color: #38205f;
     background-color: #ffffff;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
 }
 
 * {
@@ -11,11 +15,21 @@
     box-sizing: border-box;
 }
 
-html, body, #root {
+html,
+body,
+#root {
     width: 100%;
-    min-height: 100%;
+    min-height: 100vh;
 }
 
 body {
     min-height: 100vh;
+    background-color: #ffffff;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
 }

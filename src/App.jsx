@@ -10,7 +10,6 @@ function App(){
         {/* MENU LATERAL */}
         <Sidebar/>
 
-
         {/* CABEÇALHO */}
         <Header/>
 

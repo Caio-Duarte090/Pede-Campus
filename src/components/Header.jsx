@@ -16,19 +16,31 @@ function Header() {
 
             <div className="header-actions">
 
-                <button className="login-button">
+                <button
+                    className="login-button"
+                    onClick={() => window.location.href = "/login"}
+                >
                     ♙ Entrar
                 </button>
 
-                <button className="company-button">
+                <button
+                    className="company-button"
+                    onClick={() => window.location.href = "/empresa"}
+                >
                     ▣ Empresa
                 </button>
 
-                <button className="notification-button">
+                <button
+                    className="notification-button"
+                    onClick={() => window.location.href = "/notificacoes"}
+                >
                     ♧
                 </button>
 
-                <button className="cart-button">
+                <button
+                    className="cart-button"
+                    onClick={() => window.location.href = "/carrinho"}
+                >
                     🛒 Carrinho
                     <span className="cart-count">1</span>
                 </button>
