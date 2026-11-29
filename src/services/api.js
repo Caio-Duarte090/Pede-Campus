@@ -47,3 +47,15 @@ export async function atualizarStatusPedido(id, status, dadosAdicionais = {}) {
         throw erro;
     }
 }
+
+export async function buscarEstabelecimentos(campusId) {
+    const response = await fetch(
+        `/api/estabelecimentos?campusId=${campusId}`
+    );
+
+    if (!response.ok) {
+        throw new Error("Erro ao buscar estabelecimentos.");
+    }
+
+    return await response.json();
+}

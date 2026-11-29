@@ -15,6 +15,42 @@ app.get("/", (req, res) => {
     res.send("API do PedeCampus está funcionando!");
 });
 
+
+// Consultar estabelecimentos por campus
+app.get("/api/estabelecimentos", async (req, res) => {
+    const campusId = Number(req.query.campusId);
+
+    console.log("Campus recebido pela API:", campusId);
+
+    if (!Number.isInteger(campusId) || campusId <= 0) {
+        return res.status(400).json({
+            mensagem: "ID do campus inválido."
+        });
+    }
+
+    try {
+        const resultado = await pool.query(
+            `SELECT
+                id_empresa,
+                nome,
+                fk_campus_id_campus
+             FROM ESTABELECIMENTO
+             WHERE fk_campus_id_campus = $1
+             ORDER BY nome`,
+            [campusId]
+        );
+
+        res.json(resultado.rows);
+
+    } catch (erro) {
+        console.error("Erro ao consultar estabelecimentos:", erro);
+
+        res.status(500).json({
+            mensagem: "Erro ao consultar estabelecimentos."
+        });
+    }
+});
+
 // Consultar pedido
 app.get("/api/pedidos/:id", async (req, res) => {
     const id = Number(req.params.id);

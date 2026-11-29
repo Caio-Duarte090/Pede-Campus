@@ -16,6 +16,7 @@ body {
     );
 
     background-attachment: fixed;
+    overflow-x: hidden;
 }
 
 #root {
@@ -69,12 +70,15 @@ body::before {
     margin-bottom: 55px;
 }
 
+
 .logo-image {
+    display: block;
     width: 180px;
     max-width: 100%;
     height: auto;
     object-fit: contain;
-    display: block;
+    image-rendering: auto;
+    filter: none;
 }
 
 /* MENU */
@@ -95,6 +99,7 @@ body::before {
     border-radius: 12px;
     font-size: 14px;
     transition: 0.2s;
+    position: relative;
 }
 
 .menu-item:hover {
@@ -156,8 +161,196 @@ body::before {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid #eeeeee;
+    border-bottom: 1px solid #e8e1ef;
     background-color: #ffffff;
+}
+
+/* LOCALIZAÇÃO DO CAMPUS */
+
+.campus-selector {
+    position: relative;
+}
+
+.campus-location {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 10px;
+    background-color: #ffffff;
+    color: #333333;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.campus-location:hover {
+    background-color: #f3edf9;
+}
+
+.location-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background-color: #f0e7fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.location-icon img {
+    width: 20px;
+    height: 20px;
+}
+
+.campus-location div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.campus-location small {
+    color: #80629f;
+    font-size: 11px;
+}
+
+.campus-location strong {
+    color: #38205f;
+    font-size: 13px;
+}
+
+/* MENU DE SELEÇÃO DO CAMPUS */
+
+.campus-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 250px;
+    padding: 8px;
+    background: #ffffff;
+    border: 1px solid #e8dff1;
+    border-radius: 12px;
+    box-shadow: 0 5px 18px rgba(84, 32, 140, 0.15);
+    z-index: 100;
+}
+
+.campus-option {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #ffffff;
+    cursor: pointer;
+    text-align: left;
+}
+
+.campus-option:hover,
+.campus-option.selected {
+    background-color: #f0e7fa;
+}
+
+.campus-option strong {
+    color: #54208c;
+    font-size: 13px;
+}
+
+.campus-option small {
+    color: #806f91;
+    font-size: 11px;
+}
+
+/* BOTÕES DO CABEÇALHO */
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.header-actions button {
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 12px;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: 0.2s;
+}
+
+.header-actions button:hover {
+    filter: brightness(0.94);
+    transform: translateY(-1px);
+}
+
+.header-actions button img {
+    width: 15px;
+    height: 15px;
+    object-fit: contain;
+}
+
+/* ENTRAR */
+
+.login-button {
+    background-color: #ffffff;
+    border: 1px solid #d8c5eb;
+    color: #54208c;
+}
+
+/* EMPRESA */
+
+.company-button {
+    background: #ffc107;
+    border: 1px solid #f5b900;
+    color: #38205f;
+    font-weight: 600;
+    box-shadow: 0 3px 7px rgba(255, 193, 7, 0.22);
+}
+
+/* NOTIFICAÇÕES */
+
+.notification-button {
+    background-color: #ffffff;
+    border: 1px solid #d8c5eb;
+    color: #54208c;
+    width: 42px;
+    padding: 0 !important;
+}
+
+/* CARRINHO */
+
+.cart-button {
+    background: linear-gradient(135deg, #54208c, #702bb0);
+    border: 1px solid #54208c;
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 4px 9px rgba(84, 32, 140, 0.22);
+}
+
+.cart-button img {
+    filter: brightness(0) invert(1);
+}
+
+/* CONTADOR DO CARRINHO */
+
+.cart-count {
+    background-color: #bf342a;
+    color: #ffffff;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: bold;
 }
 
 /* LOCALIZAÇÃO */
@@ -193,6 +386,75 @@ body::before {
 
 .campus-location strong {
     font-size: 13px;
+}
+
+/* SELETOR DE CAMPUS */
+
+.campus-selector {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.campus-location {
+    border: none;
+    background: transparent;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #333333;
+    cursor: pointer;
+    border-radius: 10px;
+    text-align: left;
+    transition: 0.2s;
+}
+
+.campus-location:hover {
+    background-color: #f0eaf5;
+}
+
+.campus-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 250px;
+    background-color: #ffffff;
+    border: 1px solid #eeeeee;
+    border-radius: 12px;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.10);
+    padding: 8px;
+    z-index: 100;
+}
+
+.campus-option {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #333333;
+    cursor: pointer;
+    text-align: left;
+}
+
+.campus-option:hover,
+.campus-option.selected {
+    background-color: #f0eaf5;
+}
+
+.campus-option strong {
+    color: #54208c;
+    font-size: 13px;
+}
+
+.campus-option small {
+    color: #887b98;
+    font-size: 11px;
 }
 
 /* BOTÕES DO CABEÇALHO */
@@ -236,17 +498,27 @@ body::before {
 }
 
 .cart-button {
-    background-color: #54208c;
+    background: linear-gradient(135deg, #54208c, #682ca5);
     border: none;
     color: #ffffff;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    font-weight: 600;
+    box-shadow: 0 3px 8px rgba(84, 32, 140, 0.15);
+}
+
+.cart-button:hover {
+    background: linear-gradient(135deg, #462078, #54208c);
 }
 
 .cart-count {
-    background-color: #ffffff;
-    color: #54208c;
+    background-color: #bf342a;
+    color: #ffffff;
     border-radius: 50%;
     width: 20px;
     height: 20px;
@@ -261,6 +533,7 @@ body::before {
 .main-content {
     margin-left: 230px;
     width: calc(100% - 230px);
+    min-width: 0;
     min-height: calc(100vh - 67px);
     padding: 24px clamp(30px, 8vw, 150px);
     background-color: transparent;
@@ -291,6 +564,7 @@ body::before {
 .order-panels {
     width: 100%;
     max-width: 1200px;
+    min-width: 0;
     margin: 0 auto;
     display: grid;
     grid-template-columns: minmax(0, 2.3fr) minmax(280px, 1fr);
@@ -302,11 +576,13 @@ body::before {
 
 .tracking-card {
     width: 100%;
+    min-width: 0;
     padding: 24px;
     border: 1px solid #eeeeee;
     border-radius: 16px;
     background-color: #ffffff;
     min-height: 386px;
+    overflow-wrap: break-word;
 }
 
 /* STATUS DO PEDIDO */
@@ -420,11 +696,13 @@ body::before {
 
 .pickup-card {
     width: 100%;
+    min-width: 0;
     padding: 25px;
     border: 1px solid #eeeeee;
     border-radius: 16px;
     background-color: #ffffff;
     height: fit-content;
+    overflow-wrap: break-word;
 }
 
 /* TÍTULO DO CÓDIGO */
@@ -454,6 +732,7 @@ body::before {
     font-size: 34px;
     font-weight: bold;
     letter-spacing: 5px;
+    overflow-wrap: anywhere;
 }
 
 /* INSTRUÇÃO DE RETIRADA */
@@ -491,6 +770,7 @@ body::before {
     display: flex;
     flex-direction: column;
     gap: 5px;
+    min-width: 0;
 }
 
 .information-item small {
@@ -501,6 +781,7 @@ body::before {
 .information-item strong {
     color: #333333;
     font-size: 11px;
+    overflow-wrap: anywhere;
 }
 
 /* BOTÃO VOLTAR AO INÍCIO */
@@ -545,110 +826,6 @@ body::before {
     line-height: 1.5;
 }
 
-/* RESPONSIVIDADE */
-
-@media (max-width: 1100px) {
-    .main-content {
-        padding-left: 35px;
-        padding-right: 35px;
-    }
-
-    .header {
-        padding: 0 20px;
-    }
-
-    .header-actions {
-        gap: 8px;
-    }
-}
-
-@media (max-width: 850px) {
-    .order-panels {
-        grid-template-columns: 1fr;
-    }
-
-    .tracking-card {
-        min-height: auto;
-    }
-}
-
-@media (max-width: 650px) {
-    .sidebar {
-        width: 70px;
-        padding: 15px 10px;
-    }
-
-    .logo {
-        justify-content: center;
-        margin-bottom: 35px;
-    }
-
-    .logo-image,
-    .menu-item span,
-    .company-card {
-        display: none;
-    }
-
-    .menu-item {
-        justify-content: center;
-        padding: 13px 5px;
-    }
-
-    .header {
-        width: calc(100% - 70px);
-        margin-left: 70px;
-        height: auto;
-        min-height: 67px;
-        flex-wrap: wrap;
-        gap: 10px;
-        padding: 12px;
-    }
-
-    .header-actions {
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 5px;
-    }
-
-    .header-actions button {
-        padding: 0 8px;
-        font-size: 10px;
-        height: 34px;
-    }
-
-    .campus-location strong {
-        font-size: 10px;
-    }
-
-    .main-content {
-        margin-left: 70px;
-        width: calc(100% - 70px);
-        padding: 25px 15px;
-    }
-
-    .page-title h1 {
-        font-size: 24px;
-    }
-
-    .page-title p {
-        font-size: 12px;
-    }
-
-    .tracking-card,
-    .pickup-card {
-        padding: 18px;
-        min-width: 0;
-    }
-
-    .pickup-number {
-        font-size: 27px;
-    }
-
-    .order-panels {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
 /* NÚMERO DO PEDIDO */
 
 .order-number {
@@ -659,40 +836,6 @@ body::before {
     letter-spacing: 1px;
     margin-bottom: 8px;
 }
-
-/* BOTÃO CARRINHO */
-
-.cart-button {
-    background: linear-gradient(135deg, #54208c, #682ca5);
-    border: none;
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    height: 38px;
-    padding: 0 15px;
-    border-radius: 10px;
-    font-weight: 600;
-    box-shadow: 0 3px 8px rgba(84, 32, 140, 0.15);
-}
-
-.cart-button:hover {
-    background: linear-gradient(135deg, #462078, #54208c);
-}
-
-.cart-count {
-    background-color: #bf342a;
-    color: #ffffff;
-    border-radius: 50%;
-    width: 20px;
-    height: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: bold;
-}
-
 
 /* ÍCONES DO MENU LATERAL */
 
@@ -733,7 +876,7 @@ body::before {
     filter: brightness(0) invert(1);
 }
 
-/* LOGO */
+/* LOGO EM TEXTO */
 
 .logo h2 {
     color: #54208c;
@@ -741,32 +884,205 @@ body::before {
     font-weight: 700;
 }
 
-/* NÚMERO DO PEDIDO */
+/* RESPONSIVIDADE PARA TABLETS */
 
-.order-number {
-    display: block;
-    color: #bf342a;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    margin-bottom: 8px;
+@media (max-width: 1100px) {
+    .main-content {
+        padding-left: 35px;
+        padding-right: 35px;
+    }
+
+    .header {
+        padding: 0 20px;
+    }
+
+    .header-actions {
+        gap: 8px;
+    }
+
+    .order-panels {
+        grid-template-columns: minmax(0, 1fr) minmax(250px, 0.8fr);
+    }
 }
 
-/* CARRINHO */
+/* RESPONSIVIDADE PARA TELAS MÉDIAS */
 
-.cart-button {
-    background: linear-gradient(135deg, #54208c, #682ca5);
-    border: none;
-    color: #ffffff;
-    border-radius: 10px;
-    box-shadow: 0 3px 8px rgba(84, 32, 140, 0.15);
+@media (max-width: 850px) {
+    .order-panels {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tracking-card {
+        min-height: auto;
+    }
+
+    .header {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: 67px;
+        gap: 10px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+    }
+
+    .header-actions {
+        flex-wrap: wrap;
+    }
 }
 
-.cart-button:hover {
-    background: linear-gradient(135deg, #462078, #54208c);
+/* RESPONSIVIDADE PARA CELULARES */
+
+@media (max-width: 650px) {
+    .sidebar {
+        width: 70px;
+        padding: 15px 10px;
+    }
+
+    .logo {
+        justify-content: center;
+        margin-bottom: 35px;
+    }
+
+    .logo-image {
+        display: block;
+        width: 42px;
+        max-width: 100%;
+        height: auto;
+    }
+
+    .logo h2 {
+        font-size: 0;
+    }
+
+    .menu-item span:not(.notification),
+    .company-card {
+        display: none;
+    }
+
+    .menu-item {
+        justify-content: center;
+        padding: 13px 5px;
+    }
+
+    .notification {
+        width: 7px;
+        height: 7px;
+        position: absolute;
+        margin-left: 30px;
+        margin-top: -20px;
+    }
+
+    .header {
+        width: calc(100% - 70px);
+        margin-left: 70px;
+        height: auto;
+        min-height: 67px;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 12px;
+    }
+
+    .header-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 5px;
+    }
+
+    .header-actions button {
+        padding: 0 8px;
+        font-size: 10px;
+        height: 34px;
+    }
+
+    .campus-location {
+        gap: 7px;
+    }
+
+    .campus-location strong {
+        font-size: 10px;
+    }
+
+    .campus-location small {
+        font-size: 9px;
+    }
+
+    .location-icon {
+        width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+    }
+
+    .main-content {
+        margin-left: 70px;
+        width: calc(100% - 70px);
+        min-width: 0;
+        padding: 25px 15px;
+    }
+
+    .page-title h1 {
+        font-size: 24px;
+    }
+
+    .page-title p {
+        font-size: 12px;
+    }
+
+    .tracking-card,
+    .pickup-card {
+        padding: 18px;
+        min-width: 0;
+    }
+
+    .pickup-number {
+        font-size: 27px;
+        padding: 18px 10px;
+        letter-spacing: 3px;
+    }
+
+    .order-panels {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
-.cart-count {
-    background-color: #bf342a;
-    color: #ffffff;
+/* RESPONSIVIDADE PARA CELULARES PEQUENOS */
+
+@media (max-width: 400px) {
+    .sidebar {
+        width: 60px;
+        padding: 15px 7px;
+    }
+
+    .logo-image {
+        width: 38px;
+    }
+
+    .header {
+        width: calc(100% - 60px);
+        margin-left: 60px;
+        padding: 10px 8px;
+    }
+
+    .main-content {
+        margin-left: 60px;
+        width: calc(100% - 60px);
+        padding: 20px 10px;
+    }
+
+    .header-actions button {
+        padding: 0 6px;
+        font-size: 9px;
+    }
+
+    .page-title h1 {
+        font-size: 21px;
+    }
+
+    .tracking-card,
+    .pickup-card {
+        padding: 14px;
+    }
+
+    .pickup-number {
+        font-size: 23px;
+    }
 }

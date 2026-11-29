@@ -1,19 +1,70 @@
+import React, { useState } from "react";
 
-function Header() {
+function Header({
+    quantidadeCarrinho = 0,
+    campusSelecionado,
+    setCampusSelecionado
+}) {
+    const [menuAberto, setMenuAberto] = useState(false);
+
+    const campi = [
+        {
+            id: 1,
+            nome: "Campus Central",
+            endereco: "Rua das Palmeiras, 100"
+        },
+        {
+            id: 2,
+            nome: "Campus Norte",
+            endereco: "Av. Universitária, 500"
+        }
+    ];
+
+    function selecionarCampus(campus) {
+        setCampusSelecionado(campus);
+        setMenuAberto(false);
+    }
+
     return (
         <header className="header">
 
-            <div className="campus-location">
-                <span className="location-icon">
-                    <img src="/icons/localizacao.svg" alt="" />
-                </span>
+            <div className="campus-selector">
+                <button
+                    type="button"
+                    className="campus-location"
+                    onClick={() => setMenuAberto(!menuAberto)}
+                >
+                    <span className="location-icon">
+                        <img src="/icons/localizacao.svg" alt="" />
+                    </span>
 
-                <div>
-                    <small>Você está em</small>
-                    <strong>Campus Central · Bloco A</strong>
-                </div>
+                    <div>
+                        <small>Você está em</small>
+                        <strong>{campusSelecionado.nome}</strong>
+                    </div>
 
-                <span>⌄</span>
+                    <span>⌄</span>
+                </button>
+
+                {menuAberto && (
+                    <div className="campus-dropdown">
+                        {campi.map((campus) => (
+                            <button
+                                type="button"
+                                key={campus.id}
+                                className={`campus-option ${
+                                    campusSelecionado.id === campus.id
+                                        ? "selected"
+                                        : ""
+                                }`}
+                                onClick={() => selecionarCampus(campus)}
+                            >
+                                <strong>{campus.nome}</strong>
+                                <small>{campus.endereco}</small>
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
             <div className="header-actions">
@@ -45,14 +96,19 @@ function Header() {
                 <button
                     className="cart-button"
                     onClick={() => window.location.href = "/carrinho"}
+                    aria-label={`Carrinho com ${quantidadeCarrinho} pedidos`}
                 >
                     <img src="/icons/carrinho.svg" alt="" />
                     Carrinho
-                    <span className="cart-count">1</span>
+
+                    {quantidadeCarrinho > 0 && (
+                        <span className="cart-count">
+                            {quantidadeCarrinho}
+                        </span>
+                    )}
                 </button>
 
             </div>
-
         </header>
     );
 }

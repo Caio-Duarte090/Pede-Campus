@@ -10,7 +10,7 @@ function OrderTracking() {
     const [carregando, setCarregando] = useState(true);
 
     const statusAnterior = useRef("");
-    const pedidoId = 2;
+    const pedidoId = 3;
 
     useEffect(() => {
         let ativo = true;
