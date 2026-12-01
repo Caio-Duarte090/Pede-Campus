@@ -4,11 +4,13 @@ import productsRouter from './routes/products.js';
 import establishmentsRouter from './routes/establishments.js';
 import ordersRouter from './routes/orders.js';
 import companyOrdersRouter from './routes/companyOrders.js';
+import authRouter from './routes/auth.js';
 
 const app = express();
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
+app.use('/api', authRouter);
 app.use('/api/health', healthRouter);
 app.use('/api/estabelecimentos/:empresaId/produtos', productsRouter);
 app.use('/api/estabelecimentos', establishmentsRouter);
