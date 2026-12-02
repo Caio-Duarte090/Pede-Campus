@@ -1,75 +1,61 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useCart } from '../cart/useCart.js'
 import { formatBRL } from '../cart/cartModel.js'
 import { getCategoryLabel, isValidProduct, normalizeSearch, normalizeStock } from './catalogModel.js'
-import { Icon, ProductVisual } from '../establishments/Wireframe.jsx'
+import './catalog.css'
 
 const categories = ['Todos', 'Combos', 'Refeições', 'Lanches', 'Bebidas']
-const visuals = { Combos: 'burger', Refeições: 'bowl', Lanches: 'snack', Bebidas: 'drink' }
 
-function ProductCard({ product, onAdd }) {
-  const label = getCategoryLabel(product.category)
-  return (
-    <article className="product-card">
-      <ProductVisual kind={visuals[label] || 'bowl'} />
-      <div className="product-info">
-        <div className="product-meta">
-          <span><Icon name="star" size={13} />{label || product.category}</span>
-          <span><Icon name="clock" size={13} />{product.stockQuantity > 0 ? 'Disponível' : 'Sem estoque'}</span>
-        </div>
-        <h3>{product.name}</h3>
-        <p>{product.description}</p>
-        <div className="product-footer">
-          <strong>{formatBRL(product.unitPriceCents)}</strong>
-          <button type="button" disabled={product.stockQuantity === 0} aria-label={`Adicionar ${product.name}`}
-            onClick={() => onAdd(product)}>
-            <Icon name="plus" size={19} />
-          </button>
-        </div>
-      </div>
-    </article>
-  )
-}
-
-export default function Catalog({ companyId, companyName, search, category, onCategoryChange }) {
-  const { addProduct } = useCart()
-  const [catalog, setCatalog] = useState(null)
+function Catalog({ companyId }) {
+  const { addProduct, openCart, unitCount } = useCart()
+  const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('Todos')
   const [announcement, setAnnouncement] = useState('')
-  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!companyId) return
     const controller = new AbortController()
-    async function load() {
+    async function loadProducts() {
+      setLoading(true)
+      setError('')
+      setProducts([])
       try {
         const response = await fetch(`/api/estabelecimentos/${encodeURIComponent(companyId)}/produtos`, { signal: controller.signal })
-        if (!response.ok) throw new Error('Não foi possível carregar o cardápio.')
+        if (!response.ok) {
+          if (response.status === 400) throw new Error('O identificador da empresa é inválido.')
+          if (response.status === 404) throw new Error('Empresa não encontrada.')
+          throw new Error('Não foi possível carregar o catálogo. Tente novamente.')
+        }
         const data = await response.json()
-        if (!Array.isArray(data)) throw new Error('Não foi possível carregar o cardápio.')
-        if (controller.signal.aborted) return
-        setCatalog({ attempt, products: data.filter((item) => isValidProduct(item, companyId)).map((item) => ({
-          ...item,
-          name: item.name.trim(),
-          companyName: item.companyName.trim(),
-          stockQuantity: normalizeStock(item.stockQuantity),
-        })) })
-      } catch (error) {
-        if (!controller.signal.aborted) setCatalog({ attempt, error: error.message })
+        if (!Array.isArray(data)) throw new Error('A resposta do catálogo é inválida.')
+        setProducts(data.filter((product) => isValidProduct(product, companyId)).map((product) => ({
+          ...product,
+          name: product.name.trim(),
+          companyName: product.companyName.trim(),
+          stockQuantity: normalizeStock(product.stockQuantity),
+        })))
+      } catch (loadError) {
+        if (loadError.name !== 'AbortError') setError(loadError.message || 'Não foi possível carregar o catálogo. Tente novamente.')
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
       }
     }
-    load()
+    loadProducts()
     return () => controller.abort()
-  }, [companyId, attempt])
+  }, [companyId])
 
-  const current = catalog?.attempt === attempt ? catalog : null
-  const query = normalizeSearch(search)
-  const matchCompany = normalizeSearch(companyName).includes(query)
-  const visible = current?.products?.filter((product) => {
-    const matchesText = !query || matchCompany || normalizeSearch(`${product.name} ${product.description}`).includes(query)
-    return matchesText && (category === 'Todos' || getCategoryLabel(product.category) === category)
-  })
+  const visibleProducts = useMemo(() => {
+    const query = normalizeSearch(search)
+    return products.filter((product) => {
+      const matchesText = !query || normalizeSearch(`${product.name} ${product.description}`).includes(query)
+      const matchesCategory = category === 'Todos' || getCategoryLabel(product.category) === category
+      return matchesText && matchesCategory
+    })
+  }, [products, search, category])
 
-  function handleAdd(product) {
+  const handleAdd = (product) => {
     const result = addProduct(product)
     if (result === 'added') setAnnouncement(`${product.name} adicionado ao carrinho.`)
     else if (result === 'limit') setAnnouncement(`Limite de estoque atingido para ${product.name}.`)
@@ -78,30 +64,45 @@ export default function Catalog({ companyId, companyName, search, category, onCa
   }
 
   return (
-    <>
-      <div className="category-tabs" role="group" aria-label="Categorias">
-        {categories.map((name) => (
-          <button key={name} className={category === name ? 'active' : undefined} type="button"
-            aria-pressed={category === name} onClick={() => onCategoryChange(name)}>{name}</button>
-        ))}
+    <main className="catalog" aria-labelledby="catalog-title">
+      <header className="catalog__header">
+        <div>
+          <p className="catalog__eyebrow">Cardápio</p>
+          <h1 id="catalog-title">{products[0]?.companyName || 'Cardápio'}</h1>
+        </div>
+        <button type="button" className="catalog__cart-button" onClick={openCart} aria-label={`Abrir carrinho, ${unitCount} ${unitCount === 1 ? 'item' : 'itens'}`}>
+          Carrinho <span>{unitCount}</span>
+        </button>
+      </header>
+
+      <div className="catalog__tools">
+        <label className="catalog__search-label" htmlFor="catalog-search">Buscar no cardápio</label>
+        <input id="catalog-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar produtos" />
+        <div className="catalog__categories" role="group" aria-label="Filtrar por categoria">
+          {categories.map((item) => <button key={item} type="button" className={category === item ? 'is-active' : ''} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}
+        </div>
       </div>
-      <p className="figma-sr-only" role="status">{announcement}</p>
-      {announcement && <p className="figma-cart-message" aria-hidden="true">{announcement}</p>}
-      {companyId && !current && <p className="figma-request" role="status">Carregando produtos…</p>}
-      {current?.error && (
-        <div className="figma-request" role="alert">
-          <p>{current.error}</p><button className="text-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Tentar novamente</button>
-        </div>
+
+      <p className="catalog__announcement" role="status" aria-live="polite">{announcement}</p>
+      {loading ? <p className="catalog__state" role="status">Carregando produtos…</p> : error ? <p className="catalog__state catalog__state--error" role="alert">{error}</p> : products.length === 0 ? <p className="catalog__state">Nenhum produto disponível neste estabelecimento.</p> : visibleProducts.length === 0 ? <p className="catalog__state">Nenhum produto corresponde à sua busca.</p> : (
+        <ul className="catalog__grid" aria-label="Produtos">
+          {visibleProducts.map((product) => (
+            <li className="catalog-card" key={product.productId}>
+              <div className="catalog-card__content">
+                {getCategoryLabel(product.category) && <span className="catalog-card__category">{getCategoryLabel(product.category)}</span>}
+                <h2>{product.name}</h2>
+                <p>{product.description}</p>
+              </div>
+              <footer className="catalog-card__footer">
+                <strong>{formatBRL(product.unitPriceCents)}</strong>
+                <button type="button" disabled={product.stockQuantity === 0} onClick={() => handleAdd(product)}>{product.stockQuantity === 0 ? 'Indisponível' : 'Adicionar'}</button>
+              </footer>
+            </li>
+          ))}
+        </ul>
       )}
-      {current?.products?.length === 0 && <p className="figma-request">Nenhum produto disponível neste estabelecimento.</p>}
-      {current?.products?.length > 0 && visible?.length === 0 && (
-        <div className="figma-request"><h3>Nenhum item encontrado</h3><p>Tente buscar por outro nome ou categoria.</p></div>
-      )}
-      {visible?.length > 0 && (
-        <div className="product-grid">
-          {visible.map((product) => <ProductCard key={product.productId} product={product} onAdd={handleAdd} />)}
-        </div>
-      )}
-    </>
+    </main>
   )
 }
+
+export default Catalog

@@ -27,26 +27,22 @@
   text-decoration: none;
 }
 
-/* The official artwork has transparent margins; the mobile header shows its icon. */
-.brand-logo {
-  position: relative;
-  display: block;
-  flex: none;
-  width: 140px;
-  height: 31px;
-  overflow: hidden;
+.app-brand__mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 14px;
+  color: #fff;
+  background: #7136a5;
+  font-size: 22px;
+  font-weight: 800;
 }
 
-.brand-logo--compact { width: 31px; }
-
-.brand-logo img {
-  position: absolute;
-  top: -8px;
-  left: -6px;
-  width: 150px;
-  max-width: none;
-  height: auto;
-}
+.app-brand strong,
+.app-brand small { display: block; }
+.app-brand strong { color: #382347; font-size: 16px; letter-spacing: -.02em; }
+.app-brand small { color: #887c8e; font-size: 11px; }
 
 .app-nav {
   display: flex;
@@ -82,21 +78,6 @@
   .app-nav button { flex: 0 0 auto; padding: 0 12px; }
 }
 
-.app-nav a {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  flex: 0 0 auto;
-  padding: 0 12px;
-  border-radius: 999px;
-  color: #726879;
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.app-nav a:hover,
-.app-nav a[aria-current="page"] {
-  color: #60318a;
-  background: #f2eaf8;
+@media (max-width: 520px) {
+  .app-brand small { display: none; }
 }

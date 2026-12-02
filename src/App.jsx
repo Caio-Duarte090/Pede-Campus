@@ -1,69 +1,52 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import './App.css'
-import BrandLogo from './components/BrandLogo.jsx'
 import { CartProvider } from './features/cart/CartContext.jsx'
 import CartSidebar from './features/cart/CartSidebar.jsx'
 import { useCart } from './features/cart/useCart.js'
+import Catalog from './features/catalog/Catalog.jsx'
 import CheckoutPage from './features/checkout/CheckoutPage.jsx'
 import CompanyOrderQueue from './features/company-orders/CompanyOrderQueue.jsx'
-import Establishments from './features/establishments/Establishments.jsx'
 
-function subscribeToRoute(listener) {
-  window.addEventListener('hashchange', listener)
-  return () => window.removeEventListener('hashchange', listener)
-}
-
-function getRoute() {
-  return window.location.hash.slice(1) || '/'
-}
-
-function navigate(path) {
-  window.location.hash = path
-}
+const VIEWS = [
+  { id: 'catalog', label: 'Produtos' },
+  { id: 'company', label: 'Pedidos da empresa' },
+]
 
 function AppContent() {
-  const route = useSyncExternalStore(subscribeToRoute, getRoute)
-  const { items, isOpen, openCart, closeCart, unitCount, incrementItem, decrementItem } = useCart()
-  const isCheckout = route === '/checkout'
-  const isCompany = route === '/empresa'
-  const companyId = /^\/estabelecimentos\/([0-9]+)$/.exec(route)?.[1]
+  const [view, setView] = useState('catalog')
+  const companyId = import.meta.env.VITE_ESTABLISHMENT_ID || '1'
+  const { items, isOpen, closeCart, incrementItem, decrementItem } = useCart()
 
-  const isCustomer = route === '/' || Boolean(companyId)
-
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [route])
-
-  function goToPayment() {
+  const navigate = (nextView) => {
     closeCart()
-    navigate('/checkout')
+    setView(nextView)
   }
 
-  function returnFromPayment(storeId, reopenCart) {
-    navigate(storeId ? '/estabelecimentos/' + storeId : '/')
-    if (reopenCart) openCart()
-  }
+  const goToPayment = () => navigate('checkout')
 
   return (
-    <div className={isCustomer ? 'pedecampus-customer-shell' : `app-shell${isCheckout ? ' app-shell--checkout' : ''}`}>
-      {!isCustomer && !isCheckout && <header className="app-header">
-        <a className="app-brand" href="#/" aria-label="Pede Campus">
-          <BrandLogo />
+    <div className={`app-shell${view === 'checkout' ? ' app-shell--checkout' : ''}`}>
+      {view !== 'checkout' && <header className="app-header">
+        <a className="app-brand" href="/" onClick={(event) => { event.preventDefault(); navigate('catalog') }}>
+          <span className="app-brand__mark" aria-hidden="true">P</span>
+          <span><strong>Pede Campus</strong><small>Pedidos do campus</small></span>
         </a>
+
         <nav className="app-nav" aria-label="Navegação principal">
-          <a href="#/" aria-current={route === '/' ? 'page' : undefined}>Empresas</a>
-          <a href="#/empresa" aria-current={isCompany ? 'page' : undefined}>Pedidos da empresa</a>
-          {!companyId && unitCount > 0 && <button type="button" onClick={openCart}>Carrinho ({unitCount})</button>}
+          {VIEWS.map((item) => (
+            <button key={item.id} type="button" className={view === item.id ? 'is-active' : ''} aria-current={view === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}>
+              {item.label}
+            </button>
+          ))}
         </nav>
+
       </header>}
 
-      {isCustomer && <Establishments companyId={companyId} />}
-      {!isCustomer && <div className="app-main">
-        {isCheckout && <CheckoutPage onBack={returnFromPayment} />}
-        {isCompany && <CompanyOrderQueue />}
-        {route !== '/' && !companyId && !isCheckout && !isCompany &&
-          <section className="establishments"><h1>Página não encontrada</h1><a href="#/">Voltar para empresas</a></section>}
-      </div>}
+      <main className="app-main">
+        {view === 'catalog' && <Catalog key={companyId} companyId={companyId} />}
+        {view === 'checkout' && <CheckoutPage onBack={() => navigate('catalog')} />}
+        {view === 'company' && <CompanyOrderQueue />}
+      </main>
 
       <CartSidebar
         isOpen={isOpen}

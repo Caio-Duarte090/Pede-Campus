@@ -190,10 +190,6 @@ export async function cancelOrder({ customerId, orderId }) {
     }
     await client.query("UPDATE PEDIDO SET status = 'cancelado', status_preparo = 'cancelado' WHERE id_pedido = $1", [orderId]);
     await client.query(
-      "UPDATE PAGAMENTO SET status_pagamento = 'cancelado' WHERE FK_PEDIDO_id_pedido = $1 AND status_pagamento = 'pendente'",
-      [orderId],
-    );
-    await client.query(
       `INSERT INTO PEDIDO_STATUS_HISTORICO (FK_PEDIDO_id_pedido, status_preparo, ator_tipo, ator_id)
        VALUES ($1, 'cancelado', 'cliente', $2)`,
       [orderId, customerId],
