@@ -1,3 +1,5 @@
+
+import { useState } from 'react'
 import BrandLogo from '../../components/BrandLogo.jsx'
 
 const iconPaths = {
@@ -19,7 +21,18 @@ const iconPaths = {
 }
 
 export function Icon({ name, size = 20 }) {
-  return <svg aria-hidden="true" className="icon" fill="none" width={size} height={size} viewBox="0 0 24 24">{iconPaths[name]}</svg>
+  return (
+    <svg
+      aria-hidden="true"
+      className="icon"
+      fill="none"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+    >
+      {iconPaths[name]}
+    </svg>
+  )
 }
 
 function Logo({ compact = false }) {
@@ -30,76 +43,234 @@ function Logo({ compact = false }) {
   )
 }
 
+function navegar(destino) {
+  window.location.hash = destino
+  window.scrollTo(0, 0)
+}
+
 function Navigation({ mobile = false }) {
-  const items = mobile
-    ? [['panel', 'Painel'], ['home', 'Início'], ['seal', 'Selos'], ['receipt', 'Pedidos'], ['user', 'Perfil']]
-    : [['panel', 'Meu painel'], ['home', 'Início'], ['receipt', 'Meus pedidos'], ['seal', 'Meus selos'], ['user', 'Meu perfil']]
+  const items = [
+    ['panel', 'Meu painel', '/painel'],
+    ['home', 'Início', '/'],
+    ['receipt', 'Meus pedidos', '/pedidos'],
+    ['seal', 'Meus selos', '/selos'],
+    ['user', 'Meu perfil', '/perfil'],
+  ]
+
+  const rotaAtual = window.location.hash.slice(1) || '/'
 
   return (
-    <nav className={mobile ? 'mobile-nav' : 'main-nav'} aria-label={mobile ? 'Navegação mobile' : 'Navegação principal'}>
-      {items.map(([icon, label]) => (
-        <button key={icon} className={`${mobile ? '' : 'nav-item '}${icon === 'home' ? 'active' : ''}`}
-          type="button" disabled={icon !== 'home'} title={icon === 'home' ? undefined : 'Em integração'}
-          aria-current={icon === 'home' ? 'page' : undefined}
-          onClick={() => { window.location.hash = '/'; window.scrollTo(0, 0) }}>
-          <Icon name={icon} /><span>{label}</span>
-        </button>
-      ))}
+    <nav
+      className={mobile ? 'mobile-nav' : 'main-nav'}
+      aria-label={mobile ? 'Navegação mobile' : 'Navegação principal'}
+    >
+      {items.map(([icon, label, destino]) => {
+        const ativo = rotaAtual === destino
+
+        return (
+          <button
+            key={icon}
+            type="button"
+            className={`${mobile ? '' : 'nav-item '}${ativo ? 'active' : ''}`}
+            aria-current={ativo ? 'page' : undefined}
+            onClick={() => navegar(destino)}
+          >
+            <Icon name={icon} />
+            <span>{label}</span>
+          </button>
+        )
+      })}
     </nav>
   )
 }
 
-export function WireframeLayout({ company, query, setQuery, count, openCart, children }) {
-  const place = [company?.campusName, company?.location].filter(Boolean).join(' · ') || 'Campus'
+const campi = [
+  {
+    id: 1,
+    nome: 'Campus Central',
+    endereco: 'Rua das Palmeiras, 100',
+  },
+  {
+    id: 2,
+    nome: 'Campus Norte',
+    endereco: 'Av. Universitária, 500',
+  },
+]
+
+export function WireframeLayout({
+  company,
+  query,
+  setQuery,
+  count,
+  openCart,
+  campusSelecionado,
+  setCampusSelecionado,
+  children,
+}) {
+  const [menuCampusAberto, setMenuCampusAberto] = useState(false)
+
+  // Utiliza o campus compartilhado pelo App.jsx.
+  const campusAtual = campusSelecionado || campi[0]
+
+  function selecionarCampus(campus) {
+    if (setCampusSelecionado) {
+      setCampusSelecionado(campus)
+    }
+
+    setMenuCampusAberto(false)
+  }
+
   return (
     <div className="pede-figma">
       <div className="app-shell">
         <aside className="sidebar">
           <Logo />
+
           <Navigation />
+
           <div className="sidebar-card">
-            <span className="sidebar-card-icon"><Icon name="clock" size={22} /></span>
+            <span className="sidebar-card-icon">
+              <Icon name="clock" size={22} />
+            </span>
+
             <strong>Possui uma empresa?</strong>
             <p>Gerencie produtos, pedidos e estoque.</p>
+
             <a href="#/empresa">Área da empresa</a>
-            <button className="sidebar-register-link" type="button" disabled title="Em integração">Cadastrar empresa</button>
+
+            <button
+              className="sidebar-register-link"
+              type="button"
+              onClick={() => navegar('/cadastro-empresa')}
+            >
+              Cadastrar empresa
+            </button>
           </div>
-          <div className="user-mini">
-            <span className="avatar"><Icon name="user" size={16} /></span>
-            <span><strong>Visitante</strong><small>Cliente</small></span>
+
+          <button
+            className="user-mini"
+            type="button"
+            onClick={() => navegar('/login')}
+            aria-label="Entrar na sua conta"
+          >
+            <span className="avatar">
+              <Icon name="user" size={16} />
+            </span>
+
+            <span>
+              <strong>Visitante</strong>
+              <small>Cliente</small>
+            </span>
+
             <Icon name="down" size={16} />
-          </div>
+          </button>
         </aside>
 
         <main className="main-content">
           <header className="topbar">
-            <div className="mobile-logo"><Logo compact /></div>
-            <div className="location-picker">
-              <span className="location-icon"><Icon name="location" size={18} /></span>
-              <span><small>Você está em</small><strong>{place}</strong></span>
-              <Icon name="down" size={16} />
+            <div className="mobile-logo">
+              <Logo compact />
             </div>
+
+            <div className="campus-selector">
+              <button
+                type="button"
+                className="campus-location"
+                onClick={() => setMenuCampusAberto((aberto) => !aberto)}
+                aria-expanded={menuCampusAberto}
+                aria-label={`Alterar campus. Campus atual: ${campusAtual.nome}`}
+              >
+                <span className="location-icon">
+                  <Icon name="location" size={18} />
+                </span>
+
+                <div>
+                  <small>Você está em</small>
+                  <strong>{campusAtual.nome}</strong>
+                </div>
+
+                <Icon name="down" size={16} />
+              </button>
+
+              {menuCampusAberto && (
+                <div className="campus-dropdown">
+                  {campi.map((campus) => (
+                    <button
+                      type="button"
+                      key={campus.id}
+                      className={`campus-option ${
+                        campusAtual.id === campus.id ? 'selected' : ''
+                      }`}
+                      onClick={() => selecionarCampus(campus)}
+                      aria-pressed={campusAtual.id === campus.id}
+                    >
+                      <strong>{campus.nome}</strong>
+                      <small>{campus.endereco}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="top-actions">
               <label className="search-box">
                 <Icon name="search" size={19} />
-                <input aria-label="Buscar no cardápio" placeholder="Buscar no cardápio" type="search"
-                  value={query} maxLength={200} onChange={(event) => setQuery(event.target.value)} />
+
+                <input
+                  aria-label="Buscar no cardápio"
+                  placeholder="Buscar no cardápio"
+                  type="search"
+                  value={query}
+                  maxLength={200}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
               </label>
-              <button className="login-action" type="button" disabled aria-label="Entrar" title="Em integração">
-                <Icon name="user" size={17} /><span>Entrar</span>
+
+              <button
+                className="login-action"
+                type="button"
+                onClick={() => navegar('/login')}
+                aria-label="Entrar"
+              >
+                <Icon name="user" size={17} />
+                <span>Entrar</span>
               </button>
-              <a className="mode-switch" href="#/empresa" aria-label="Empresa"><Icon name="store" size={17} /><span>Empresa</span></a>
-              <button className="icon-button" aria-label="Notificações" type="button" disabled title="Em integração">
-                <Icon name="bell" size={21} /><i />
+
+              <a
+                className="mode-switch"
+                href="#/empresa"
+                aria-label="Área da empresa"
+              >
+                <Icon name="store" size={17} />
+                <span>Empresa</span>
+              </a>
+
+              <button
+                className="icon-button"
+                aria-label="Notificações"
+                type="button"
+                onClick={() => navegar('/notificacoes')}
+              >
+                <Icon name="bell" size={21} />
+                <i />
               </button>
-              <button className="cart-button" type="button" onClick={openCart}
-                aria-label={`Abrir carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}>
-                <Icon name="cart" /><span>Carrinho</span><b>{count}</b>
+
+              <button
+                className="cart-button"
+                type="button"
+                onClick={openCart}
+                aria-label={`Abrir carrinho, ${count} ${count === 1 ? 'item' : 'itens'}`}
+              >
+                <Icon name="cart" />
+                <span>Carrinho</span>
+                <b>{count}</b>
               </button>
             </div>
           </header>
+
           <div className="content-wrap">{children}</div>
         </main>
+
         <Navigation mobile />
       </div>
     </div>
@@ -109,11 +280,21 @@ export function WireframeLayout({ company, query, setQuery, count, openCart, chi
 export function FlowSteps() {
   return (
     <div className="flow-steps" aria-label="Etapas do pedido">
-      {['Empresa', 'Cardápio', 'Pagamento', 'Retirada'].map((name, index) => (
-        <div className={index < 2 ? 'step active' : 'step'} key={name}>
-          <span>{index < 2 ? '✓' : index + 1}</span><small>{name}</small>
-        </div>
-      )).reduce((steps, step, index) => index ? [...steps, <span key={index} />, step] : [step], [])}
+      {['Empresa', 'Cardápio', 'Pagamento', 'Retirada']
+        .map((name, index) => (
+          <div
+            className={index < 2 ? 'step active' : 'step'}
+            key={name}
+          >
+            <span>{index < 2 ? '✓' : index + 1}</span>
+            <small>{name}</small>
+          </div>
+        ))
+        .reduce(
+          (steps, step, index) =>
+            index ? [...steps, <span key={index} />, step] : [step],
+          []
+        )}
     </div>
   )
 }
@@ -122,6 +303,7 @@ export function ProductVisual({ kind }) {
   return (
     <div className={`product-visual visual-${kind}`} aria-hidden="true">
       <div className="visual-orbit" />
+
       <div className={`${kind}-shape`}>
         {kind === 'burger' && <><i /><i /><i /><i /></>}
         {kind === 'bowl' && <><i /><i /><i /></>}
@@ -136,28 +318,74 @@ export function Hero({ query, setQuery, onSearch }) {
     <section className="hero">
       <div className="hero-copy">
         <span className="eyebrow">PEDIDO RÁPIDO, INTERVALO TRANQUILO</span>
-        <h1>O que você quer <span>pedir hoje?</span></h1>
-        <p>Escolha seu pedido, pague pelo app e retire quando estiver pronto.</p>
-        <form className="hero-search" onSubmit={(event) => { event.preventDefault(); onSearch() }}>
+
+        <h1>
+          O que você quer <span>pedir hoje?</span>
+        </h1>
+
+        <p>
+          Escolha seu pedido, pague pelo app e retire quando estiver pronto.
+        </p>
+
+        <form
+          className="hero-search"
+          onSubmit={(event) => {
+            event.preventDefault()
+            onSearch()
+          }}
+        >
           <Icon name="search" />
-          <input aria-label="Buscar empresa ou produto" placeholder="Busque por pratos, lanches ou bebidas"
-            value={query} maxLength={200} onChange={(event) => setQuery(event.target.value)} />
+
+          <input
+            aria-label="Buscar empresa ou produto"
+            placeholder="Busque por pratos, lanches ou bebidas"
+            value={query}
+            maxLength={200}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+
           <button type="submit">Buscar</button>
         </form>
       </div>
+
       <div className="hero-art" aria-hidden="true">
-        <div className="hero-circle"><ProductVisual kind="bowl" /></div>
-        <span className="floating-note note-time"><Icon name="clock" size={16} />Retire no campus</span>
-        <span className="floating-note note-rating"><Icon name="star" size={15} />Campus</span>
+        <div className="hero-circle">
+          <ProductVisual kind="bowl" />
+        </div>
+
+        <span className="floating-note note-time">
+          <Icon name="clock" size={16} />
+          Retire no campus
+        </span>
+
+        <span className="floating-note note-rating">
+          <Icon name="star" size={15} />
+          Campus
+        </span>
       </div>
     </section>
   )
 }
 
 const orderSteps = [
-  ['store', 'Escolha seu pedido', 'Explore as lojas do campus e monte seu pedido pelo celular.', 'ESCOLHER AGORA'],
-  ['clock', 'Acompanhe ao vivo', 'Veja o preparo em tempo real e saiba exatamente quando sair.', 'SEM ADIVINHAÇÃO'],
-  ['receipt', 'Retire sem fila', 'Apresente seu código no balcão e aproveite melhor o intervalo.', 'MAIS TEMPO PARA VOCÊ'],
+  [
+    'store',
+    'Escolha seu pedido',
+    'Explore as lojas do campus e monte seu pedido pelo celular.',
+    'ESCOLHER AGORA',
+  ],
+  [
+    'clock',
+    'Acompanhe ao vivo',
+    'Veja o preparo em tempo real e saiba exatamente quando sair.',
+    'SEM ADIVINHAÇÃO',
+  ],
+  [
+    'receipt',
+    'Retire sem fila',
+    'Apresente seu código no balcão e aproveite melhor o intervalo.',
+    'MAIS TEMPO PARA VOCÊ',
+  ],
 ]
 
 export function CampusFooter({ company, onBrowse }) {
@@ -165,38 +393,90 @@ export function CampusFooter({ company, onBrowse }) {
     <>
       <section className="section-block how-section">
         <div className="section-heading">
-          <div><span className="section-kicker">SIMPLES E RÁPIDO</span><h2>Seu intervalo em três passos</h2></div>
+          <div>
+            <span className="section-kicker">SIMPLES E RÁPIDO</span>
+            <h2>Seu intervalo em três passos</h2>
+          </div>
+
           <p>Você escolhe, acompanha e retira. O resto fica com a gente.</p>
         </div>
+
         <div className="how-grid">
           {orderSteps.map(([icon, title, description, note], index) => (
             <article key={title}>
-              <span className="how-number" aria-hidden="true">0{index + 1}</span>
-              <span className="how-icon"><Icon name={icon} size={25} /></span>
-              <h3>{title}</h3><p>{description}</p><small>{note}</small>
+              <span className="how-number" aria-hidden="true">
+                0{index + 1}
+              </span>
+
+              <span className="how-icon">
+                <Icon name={icon} size={25} />
+              </span>
+
+              <h3>{title}</h3>
+              <p>{description}</p>
+              <small>{note}</small>
             </article>
           ))}
         </div>
       </section>
+
       <section className="campus-cta">
-        <div className="cta-pattern" aria-hidden="true"><span /><span /><span /></div>
+        <div className="cta-pattern" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+
         <div>
           <span className="eyebrow">FEITO PARA A VIDA NO CAMPUS</span>
-          <h2>Menos tempo na fila.<br /><span>Mais tempo vivendo.</span></h2>
-          <p>Seu próximo pedido pode estar pronto antes do fim da aula.</p>
-          <button className="cta-button" type="button" onClick={onBrowse}>Fazer meu pedido <Icon name="arrow" size={18} /></button>
+
+          <h2>
+            Menos tempo na fila.
+            <br />
+            <span>Mais tempo vivendo.</span>
+          </h2>
+
+          <p>
+            Seu próximo pedido pode estar pronto antes do fim da aula.
+          </p>
+
+          <button
+            className="cta-button"
+            type="button"
+            onClick={onBrowse}
+          >
+            Fazer meu pedido
+            <Icon name="arrow" size={18} />
+          </button>
         </div>
+
         <div className="cta-ticket" aria-hidden="true">
-          <span>PRÓXIMA RETIRADA</span><strong>12:15</strong><i />
-          <small>{company?.companyName || 'Pede Campus'}{company?.location ? ' · ' + company.location : ''}</small><b>A-184</b>
+          <span>PRÓXIMA RETIRADA</span>
+          <strong>12:15</strong>
+          <i />
+
+          <small>
+            {company?.companyName || 'Pede Campus'}
+            {company?.location ? ' · ' + company.location : ''}
+          </small>
+
+          <b>A-184</b>
         </div>
       </section>
+
       <footer className="site-footer">
-        <div><Logo /><p>O jeito mais inteligente de pedir dentro da faculdade.</p></div>
+        <div>
+          <Logo />
+          <p>O jeito mais inteligente de pedir dentro da faculdade.</p>
+        </div>
+
         <nav aria-label="Links do rodapé">
-          <a href="#/">Início</a><button type="button" disabled>Meus pedidos</button>
-          <button type="button" disabled>Meu perfil</button><a href="#/empresa">Área da empresa</a>
+          <a href="#/">Início</a>
+          <a href="#/pedidos">Meus pedidos</a>
+          <a href="#/perfil">Meu perfil</a>
+          <a href="#/empresa">Área da empresa</a>
         </nav>
+
         <span>Projeto acadêmico · 2025</span>
       </footer>
     </>

@@ -1,0 +1,14 @@
+BEGIN;
+
+ALTER TABLE ESTABELECIMENTO
+    ADD COLUMN IF NOT EXISTS email_comercial VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS telefone VARCHAR(20),
+    ADD COLUMN IF NOT EXISTS nome_responsavel VARCHAR(100),
+    ADD COLUMN IF NOT EXISTS cpf_responsavel VARCHAR(20),
+    ADD COLUMN IF NOT EXISTS senha VARCHAR(255);
+
+CREATE UNIQUE INDEX IF NOT EXISTS estabelecimento_email_comercial_unique
+    ON ESTABELECIMENTO (LOWER(email_comercial))
+    WHERE email_comercial IS NOT NULL;
+
+COMMIT;

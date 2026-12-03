@@ -1,7 +1,11 @@
 
 function PickupCode({ pedido }) {
-    const cancelado = pedido.status === "cancelado";
-    const pronto = pedido.status === "pronto";
+    const statusPreparo = pedido.preparationStatus || pedido.status;
+
+    const cancelado =
+        pedido.status === "cancelado" || statusPreparo === "cancelado";
+
+    const pronto = statusPreparo === "pronto";
 
     let mensagem = "";
 
@@ -15,13 +19,12 @@ function PickupCode({ pedido }) {
 
     return (
         <aside className="pickup-card">
-
             <div className="pickup-header">
                 <small>CÓDIGO DE RETIRADA</small>
             </div>
 
             <div className="pickup-number">
-                {cancelado ? "--" : pedido.codigoRetirada || "Não disponível"}
+                {cancelado ? "--" : pedido.pickupCode || "Não disponível"}
             </div>
 
             <p className="pickup-instruction">
@@ -29,13 +32,12 @@ function PickupCode({ pedido }) {
             </p>
 
             <div className="pickup-information">
-
                 <div className="information-item">
                     <span>⌖</span>
                     <div>
                         <small>Local de retirada</small>
                         <strong>
-                            {pedido.localRetirada || "Não informado"}
+                            {pedido.pickupLocation || "Não informado"}
                         </strong>
                     </div>
                 </div>
@@ -45,10 +47,10 @@ function PickupCode({ pedido }) {
                     <div>
                         <small>Pedido</small>
 
-                        {pedido.produtos && pedido.produtos.length > 0 ? (
-                            pedido.produtos.map((produto, index) => (
-                                <strong key={index}>
-                                    {produto.quantidade}x {produto.nome}
+                        {pedido.items && pedido.items.length > 0 ? (
+                            pedido.items.map((produto) => (
+                                <strong key={produto.productId}>
+                                    {produto.quantity}x {produto.name}
                                 </strong>
                             ))
                         ) : (
@@ -56,7 +58,6 @@ function PickupCode({ pedido }) {
                         )}
                     </div>
                 </div>
-
             </div>
 
             <button
@@ -65,7 +66,6 @@ function PickupCode({ pedido }) {
             >
                 Voltar ao início
             </button>
-
         </aside>
     );
 }

@@ -1,41 +1,139 @@
+
 import { Router } from 'express';
-import { cancelOrder, createOrder, normalizeOrderInput, OrderError } from '../services/orderService.js';
+import {
+  cancelOrder,
+  createOrder,
+  getOrder,
+  normalizeOrderInput,
+  OrderError,
+} from '../services/orderService.js';
 
 const router = Router();
 const MAX_INT = 2147483647;
 
 function authenticatedCustomerId(request) {
   const id = request.auth?.customerId;
-  return Number.isInteger(id) && id > 0 && id <= MAX_INT ? id : null;
+
+  return Number.isInteger(id) && id > 0 && id <= MAX_INT
+    ? id
+    : null;
 }
 
-router.post('/', async (request, response) => {
+// Consultar um pedido específico.
+router.get('/:id', async (request, response) => {
   const customerId = authenticatedCustomerId(request);
-  if (!customerId) return response.status(401).json({ error: 'Authentication required' });
+
+  if (!customerId) {
+    return response.status(401).json({
+      error: 'Authentication required',
+    });
+  }
+
+  if (
+    !/^[1-9]\d*$/.test(request.params.id) ||
+    Number(request.params.id) > MAX_INT
+  ) {
+    return response.status(400).json({
+      error: 'Invalid request',
+    });
+  }
+
   try {
-    const input = normalizeOrderInput(request.body);
-    const result = await createOrder({ customerId, ...input });
-    return response.status(result.replay ? 200 : 201).json(result.order);
+    const order = await getOrder({
+      customerId,
+      orderId: Number(request.params.id),
+    });
+
+    return response.status(200).json(order);
   } catch (error) {
-    if (error instanceof OrderError) return response.status(error.status).json({ error: error.message });
-    console.error('Order creation failed');
-    return response.status(500).json({ error: 'Unable to create order' });
+    if (error instanceof OrderError) {
+      return response.status(error.status).json({
+        error: error.message,
+      });
+    }
+
+    console.error('Order retrieval failed');
+
+    return response.status(500).json({
+      error: 'Unable to retrieve order',
+    });
   }
 });
 
+// Criar um pedido.
+router.post('/', async (request, response) => {
+  const customerId = authenticatedCustomerId(request);
+
+  if (!customerId) {
+    return response.status(401).json({
+      error: 'Authentication required',
+    });
+  }
+
+  try {
+    const input = normalizeOrderInput(request.body);
+
+    const result = await createOrder({
+      customerId,
+      ...input,
+    });
+
+    return response
+      .status(result.replay ? 200 : 201)
+      .json(result.order);
+  } catch (error) {
+    if (error instanceof OrderError) {
+      return response.status(error.status).json({
+        error: error.message,
+      });
+    }
+
+    console.error('Order creation failed');
+
+    return response.status(500).json({
+      error: 'Unable to create order',
+    });
+  }
+});
+
+// Cancelar um pedido.
 router.post('/:id/cancelamento', async (request, response) => {
   const customerId = authenticatedCustomerId(request);
-  if (!customerId) return response.status(401).json({ error: 'Authentication required' });
-  if (!/^[1-9]\d*$/.test(request.params.id) || Number(request.params.id) > MAX_INT) {
-    return response.status(400).json({ error: 'Invalid request' });
+
+  if (!customerId) {
+    return response.status(401).json({
+      error: 'Authentication required',
+    });
   }
+
+  if (
+    !/^[1-9]\d*$/.test(request.params.id) ||
+    Number(request.params.id) > MAX_INT
+  ) {
+    return response.status(400).json({
+      error: 'Invalid request',
+    });
+  }
+
   try {
-    const result = await cancelOrder({ customerId, orderId: Number(request.params.id) });
+    const result = await cancelOrder({
+      customerId,
+      orderId: Number(request.params.id),
+    });
+
     return response.status(200).json(result);
   } catch (error) {
-    if (error instanceof OrderError) return response.status(error.status).json({ error: error.message });
+    if (error instanceof OrderError) {
+      return response.status(error.status).json({
+        error: error.message,
+      });
+    }
+
     console.error('Order cancellation failed');
-    return response.status(500).json({ error: 'Unable to cancel order' });
+
+    return response.status(500).json({
+      error: 'Unable to cancel order',
+    });
   }
 });
 

@@ -1,51 +1,57 @@
 
 const API_URL = "/api";
 
-// Consultar um pedido pelo ID
-export async function buscarPedido(id) {
-    try {
-        const resposta = await fetch(`${API_URL}/pedidos/${id}`);
-        const dados = await resposta.json();
+function headersAutenticados(headersAdicionais = {}) {
+    const token = sessionStorage.getItem("pedeCampusToken");
 
-        if (!resposta.ok) {
-            throw new Error(dados.mensagem || "Erro ao consultar pedido.");
-        }
-
-        return dados;
-    } catch (erro) {
-        console.error("Erro ao buscar pedido:", erro);
-        throw erro;
-    }
+    return {
+        ...headersAdicionais,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
 }
 
-// Atualizar o status de um pedido
-export async function atualizarStatusPedido(id, status, dadosAdicionais = {}) {
-    try {
-        const resposta = await fetch(
-            `${API_URL}/pedidos/${id}/status`,
-            {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    status,
-                    ...dadosAdicionais
-                })
-            }
+// Consultar um pedido do cliente autenticado.
+export async function buscarPedido(id) {
+    const resposta = await fetch(`${API_URL}/pedidos/${encodeURIComponent(id)}`, {
+        headers: headersAutenticados(),
+    });
+
+    const dados = await resposta.json();
+
+    if (!resposta.ok) {
+        throw new Error(
+            dados.error || dados.mensagem || "Erro ao consultar pedido."
         );
-
-        const dados = await resposta.json();
-
-        if (!resposta.ok) {
-            throw new Error(dados.mensagem || "Erro ao atualizar pedido.");
-        }
-
-        return dados;
-    } catch (erro) {
-        console.error("Erro ao atualizar pedido:", erro);
-        throw erro;
     }
+
+    return dados;
+}
+
+// Atualizar o status de um pedido.
+export async function atualizarStatusPedido(id, status, dadosAdicionais = {}) {
+    const resposta = await fetch(
+        `${API_URL}/pedidos/${encodeURIComponent(id)}/status`,
+        {
+            method: "PATCH",
+            headers: headersAutenticados({
+                "Content-Type": "application/json",
+            }),
+            body: JSON.stringify({
+                status,
+                ...dadosAdicionais,
+            }),
+        }
+    );
+
+    const dados = await resposta.json();
+
+    if (!resposta.ok) {
+        throw new Error(
+            dados.error || dados.mensagem || "Erro ao atualizar pedido."
+        );
+    }
+
+    return dados;
 }
 
 export async function buscarEstabelecimentos(campusId) {
@@ -57,5 +63,5 @@ export async function buscarEstabelecimentos(campusId) {
         throw new Error("Erro ao buscar estabelecimentos.");
     }
 
-    return await response.json();
+    return response.json();
 }

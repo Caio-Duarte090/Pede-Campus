@@ -1,7 +1,9 @@
-﻿import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+﻿
+import { useState } from 'react';
 import './Login.css';
 import './CadastroEmpresa.css';
+
+const API_URL = 'http://localhost:3001/api';
 
 export function CadastroEmpresa() {
   const [nomeEstabelecimento, setNomeEstabelecimento] = useState('');
@@ -18,58 +20,56 @@ export function CadastroEmpresa() {
   const [bloco, setBloco] = useState('');
   const [horarioAbertura, setHorarioAbertura] = useState('');
   const [horarioFechamento, setHorarioFechamento] = useState('');
+
   const [aceitouTermos, setAceitouTermos] = useState(false);
   const [carregando, setCarregando] = useState(false);
-
-  const navigate = useNavigate();
-
-  function obterIdCampus(valorCampus) {
-    const mapaCampus = {
-      'sao-gabriel': 1,
-      'coracao-eucaristico': 2,
-      'praca-da-liberdade': 3,
-    };
-
-    return mapaCampus[valorCampus] || 1;
-  }
+  const [mensagem, setMensagem] = useState('');
 
   async function handleSubmit(event) {
     event.preventDefault();
+    setMensagem('');
+
+    if (senha.length < 8) {
+      setMensagem('A senha deve possuir pelo menos 8 caracteres.');
+      return;
+    }
 
     if (senha !== confirmarSenha) {
-      alert('As senhas n├úo coincidem!');
+      setMensagem('As senhas não coincidem.');
       return;
     }
 
     if (!aceitouTermos) {
-      alert('Voc├¬ precisa aceitar os termos de uso para continuar.');
+      setMensagem('Você precisa aceitar os termos de uso.');
+      return;
+    }
+
+    if (!campus) {
+      setMensagem('Selecione um campus.');
       return;
     }
 
     setCarregando(true);
 
-    const localizacaoFormatada = campus ? `${bloco} (${campus})` : bloco;
+    const localizacaoFormatada = bloco.trim();
     const horarioFormatado =
-      horarioAbertura && horarioFechamento
-        ? `${horarioAbertura} ├ás ${horarioFechamento}`
-        : horarioAbertura || horarioFechamento;
+      `${horarioAbertura} às ${horarioFechamento}`;
 
     const payloadEstabelecimento = {
-      nome: nomeEstabelecimento,
+      nome: nomeEstabelecimento.trim(),
+      cnpj: cnpj.trim(),
+      email_comercial: email.trim().toLowerCase(),
+      telefone: telefone.trim(),
+      nome_responsavel: nomeResponsavel.trim(),
+      cpf_responsavel: cpf.trim(),
+      senha,
+      fk_campus_id_campus: Number(campus),
       localizacao_campus: localizacaoFormatada,
-      cnpj: cnpj,
       horario_funcionamento: horarioFormatado,
-      fk_campus_id_campus: obterIdCampus(campus),
-      // Campos extras mantidos no payload caso voc├¬ queira usar depois ou expandir a tabela
-      email_comercial: email,
-      telefone: telefone,
-      nome_responsavel: nomeResponsavel,
-      cpf_responsavel: cpf,
-      senha: senha,
     };
 
     try {
-      const resposta = await fetch('http://localhost:3000/api/estabelecimentos', {
+      const resposta = await fetch(`${API_URL}/empresas`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -79,15 +79,21 @@ export function CadastroEmpresa() {
 
       const dados = await resposta.json();
 
-      if (resposta.ok) {
-        alert(dados.mensagem || 'Empresa cadastrada com sucesso!');
-        navigate('/');
-      } else {
-        alert(dados.erro || 'N├úo foi poss├¡vel cadastrar a empresa.');
+      if (!resposta.ok) {
+        setMensagem(
+          dados.erro || 'Não foi possível cadastrar a empresa.'
+        );
+        return;
       }
+
+      alert('Empresa cadastrada com sucesso! Agora você já pode entrar.');
+
+      window.location.hash = '/login';
     } catch (erro) {
       console.error('Erro ao cadastrar empresa:', erro);
-      alert('N├úo foi poss├¡vel conectar ao servidor. Verifique se o back-end est├í rodando.');
+      setMensagem(
+        'Não foi possível conectar ao servidor. Verifique se o backend está funcionando.'
+      );
     } finally {
       setCarregando(false);
     }
@@ -103,10 +109,12 @@ export function CadastroEmpresa() {
 
         <div className="banner-conteudo">
           <span className="texto-dourado">PARA ESTABELECIMENTOS</span>
+
           <h1>Leve sua empresa para dentro do campus.</h1>
+
           <p>
-            Cadastre seu neg├│cio, organize o card├ípio e comece a receber pedidos
-            sem fila.
+            Cadastre seu negócio, organize o cardápio e comece a receber
+            pedidos sem fila.
           </p>
 
           <ul className="lista-passos">
@@ -117,13 +125,15 @@ export function CadastroEmpresa() {
                 <span>Informe os dados do estabelecimento.</span>
               </div>
             </li>
+
             <li>
               <span className="passo-numero">02</span>
               <div className="passo-info">
-                <strong>Monte seu card├ípio</strong>
-                <span>Adicione produtos, pre├ºos e estoque.</span>
+                <strong>Monte seu cardápio</strong>
+                <span>Adicione produtos, preços e estoque.</span>
               </div>
             </li>
+
             <li>
               <span className="passo-numero">03</span>
               <div className="passo-info">
@@ -137,14 +147,16 @@ export function CadastroEmpresa() {
 
       <main className="formulario-area area-empresa-form">
         <div className="empresa-wrapper">
-          <Link to="/" className="link-voltar">
+          <a href="#/login" className="link-voltar">
             &larr; Voltar para o login
-          </Link>
+          </a>
 
           <span className="subtitulo-topo">CADASTRO DA EMPRESA</span>
-          <h2>Conte sobre seu neg├│cio</h2>
+
+          <h2>Conte sobre seu negócio</h2>
+
           <p className="instrucao">
-            Preencha os dados abaixo. Voc├¬ poder├í completar o card├ípio depois.
+            Preencha os dados abaixo. Você poderá completar o cardápio depois.
           </p>
 
           <form onSubmit={handleSubmit} className="card-formulario">
@@ -164,6 +176,7 @@ export function CadastroEmpresa() {
                   placeholder="Ex.: Sabor do Campus"
                   value={nomeEstabelecimento}
                   onChange={e => setNomeEstabelecimento(e.target.value)}
+                  maxLength={100}
                   required
                 />
               </div>
@@ -176,6 +189,7 @@ export function CadastroEmpresa() {
                   placeholder="00.000.000/0000-00"
                   value={cnpj}
                   onChange={e => setCnpj(e.target.value)}
+                  maxLength={20}
                   required
                 />
               </div>
@@ -190,6 +204,7 @@ export function CadastroEmpresa() {
                   placeholder="contato@empresa.com"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
+                  maxLength={150}
                   required
                 />
               </div>
@@ -202,6 +217,7 @@ export function CadastroEmpresa() {
                   placeholder="(00) 00000-0000"
                   value={telefone}
                   onChange={e => setTelefone(e.target.value)}
+                  maxLength={20}
                   required
                 />
               </div>
@@ -209,30 +225,34 @@ export function CadastroEmpresa() {
 
             <div className="secao-titulo">
               <span className="secao-numero">2</span>
-              <h3>Respons├ível e acesso</h3>
+              <h3>Responsável e acesso</h3>
             </div>
 
             <div className="linha-dupla">
               <div className="campo-grupo">
-                <label htmlFor="nomeResponsavel">Nome do respons├ível</label>
+                <label htmlFor="nomeResponsavel">
+                  Nome do responsável
+                </label>
                 <input
                   id="nomeResponsavel"
                   type="text"
                   placeholder="Nome completo"
                   value={nomeResponsavel}
                   onChange={e => setNomeResponsavel(e.target.value)}
+                  maxLength={100}
                   required
                 />
               </div>
 
               <div className="campo-grupo">
-                <label htmlFor="cpf">CPF do respons├ível</label>
+                <label htmlFor="cpf">CPF do responsável</label>
                 <input
                   id="cpf"
                   type="text"
                   placeholder="000.000.000-00"
                   value={cpf}
                   onChange={e => setCpf(e.target.value)}
+                  maxLength={20}
                   required
                 />
               </div>
@@ -247,6 +267,9 @@ export function CadastroEmpresa() {
                   placeholder="Crie uma senha"
                   value={senha}
                   onChange={e => setSenha(e.target.value)}
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
                   required
                 />
               </div>
@@ -259,6 +282,9 @@ export function CadastroEmpresa() {
                   placeholder="Repita a senha"
                   value={confirmarSenha}
                   onChange={e => setConfirmarSenha(e.target.value)}
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
                   required
                 />
               </div>
@@ -266,7 +292,7 @@ export function CadastroEmpresa() {
 
             <div className="secao-titulo">
               <span className="secao-numero">3</span>
-              <h3>Localiza├º├úo e funcionamento</h3>
+              <h3>Localização e funcionamento</h3>
             </div>
 
             <div className="linha-dupla">
@@ -279,24 +305,20 @@ export function CadastroEmpresa() {
                   required
                 >
                   <option value="">Selecione o campus</option>
-                  <option value="sao-gabriel">Campus S├úo Gabriel</option>
-                  <option value="coracao-eucaristico">
-                    Campus Cora├º├úo Eucar├¡stico
-                  </option>
-                  <option value="praca-da-liberdade">
-                    Campus Pra├ºa da Liberdade
-                  </option>
+                  <option value="1">Campus Central</option>
+                  <option value="2">Campus Norte</option>
                 </select>
               </div>
 
               <div className="campo-grupo">
-                <label htmlFor="bloco">Bloco / localiza├º├úo</label>
+                <label htmlFor="bloco">Bloco / localização</label>
                 <input
                   id="bloco"
                   type="text"
                   placeholder="Ex.: Bloco A"
                   value={bloco}
                   onChange={e => setBloco(e.target.value)}
+                  maxLength={255}
                   required
                 />
               </div>
@@ -304,7 +326,9 @@ export function CadastroEmpresa() {
 
             <div className="linha-dupla">
               <div className="campo-grupo">
-                <label htmlFor="horarioAbertura">Hor├írio de abertura</label>
+                <label htmlFor="horarioAbertura">
+                  Horário de abertura
+                </label>
                 <input
                   id="horarioAbertura"
                   type="time"
@@ -315,7 +339,9 @@ export function CadastroEmpresa() {
               </div>
 
               <div className="campo-grupo">
-                <label htmlFor="horarioFechamento">Hor├írio de fechamento</label>
+                <label htmlFor="horarioFechamento">
+                  Horário de fechamento
+                </label>
                 <input
                   id="horarioFechamento"
                   type="time"
@@ -334,14 +360,27 @@ export function CadastroEmpresa() {
                 onChange={e => setAceitouTermos(e.target.checked)}
                 required
               />
+
               <label htmlFor="termos">
                 Li e concordo com os termos de uso e as regras comerciais da
                 plataforma.
               </label>
             </div>
 
-            <button type="submit" className="btn-entrar" disabled={carregando}>
-              <span>{carregando ? 'Cadastrando...' : 'Cadastrar empresa'}</span>
+            {mensagem && (
+              <p className="mensagem-login" role="alert">
+                {mensagem}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="btn-entrar"
+              disabled={carregando}
+            >
+              <span>
+                {carregando ? 'Cadastrando...' : 'Cadastrar empresa'}
+              </span>
               <span>&gt;</span>
             </button>
           </form>
@@ -350,3 +389,5 @@ export function CadastroEmpresa() {
     </div>
   );
 }
+
+export default CadastroEmpresa;

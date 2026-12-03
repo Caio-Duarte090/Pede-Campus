@@ -5,11 +5,17 @@ import establishmentsRouter from './routes/establishments.js';
 import ordersRouter from './routes/orders.js';
 import companyOrdersRouter from './routes/companyOrders.js';
 import authRouter from './routes/auth.js';
+import { authenticate } from './middleware/authenticate.js';
+import cors from 'cors';
 
 const app = express();
 
 app.disable('x-powered-by');
+app.use(cors({
+  origin: 'http://localhost:5173'
+}));
 app.use(express.json({ limit: '16kb' }));
+app.use(authenticate);
 app.use('/api', authRouter);
 app.use('/api/health', healthRouter);
 app.use('/api/estabelecimentos/:empresaId/produtos', productsRouter);

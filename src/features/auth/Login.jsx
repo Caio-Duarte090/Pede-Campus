@@ -1,17 +1,65 @@
-﻿import './auth.css'
+﻿
+import './auth.css'
 import { useState } from 'react'
+
+const API_URL = 'http://localhost:3001/api'
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
+  const [tipoConta, setTipoConta] = useState('cliente')
   const [mensagem, setMensagem] = useState('')
+  const [carregando, setCarregando] = useState(false)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
+    setMensagem('')
+    setCarregando(true)
 
-    setMensagem(
-      'A autenticação está em preparação. Você poderá entrar quando a integração com o servidor estiver concluída.'
-    )
+    try {
+      const endpoint =
+        tipoConta === 'empresa' ? '/login-empresa' : '/login'
+
+      const resposta = await fetch(`${API_URL}${endpoint}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: email.trim(), senha }),
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        setMensagem(
+          dados.error || dados.erro || dados.mensagem ||
+          'E-mail ou senha inválidos.'
+        )
+        return
+      }
+
+      sessionStorage.setItem('pedeCampusToken', dados.token)
+      sessionStorage.setItem('pedeCampusTipo', tipoConta)
+
+      if (tipoConta === 'empresa') {
+        sessionStorage.setItem(
+          'pedeCampusEmpresa',
+          JSON.stringify(dados.empresa)
+        )
+        window.location.hash = '/empresa'
+      } else {
+        sessionStorage.setItem(
+          'pedeCampusCliente',
+          JSON.stringify(dados.cliente)
+        )
+        window.location.hash = '/'
+      }
+    } catch (erro) {
+      console.error('Erro ao fazer login:', erro)
+      setMensagem('Não foi possível conectar ao servidor.')
+    } finally {
+      setCarregando(false)
+    }
   }
 
   return (
@@ -56,10 +104,22 @@ export default function Login() {
           <h2>Entre na sua conta</h2>
 
           <p className="instrucao">
-            Use seu e-mail acadêmico para continuar.
+            Escolha seu tipo de acesso e informe seus dados.
           </p>
 
           <form onSubmit={handleSubmit}>
+            <div className="campo-grupo">
+              <label htmlFor="tipo-conta">Tipo de acesso</label>
+              <select
+                id="tipo-conta"
+                value={tipoConta}
+                onChange={(event) => setTipoConta(event.target.value)}
+              >
+                <option value="cliente">Cliente</option>
+                <option value="empresa">Empresa</option>
+              </select>
+            </div>
+
             <div className="campo-grupo">
               <label htmlFor="login-email">E-mail</label>
               <input
@@ -88,14 +148,18 @@ export default function Login() {
               <a href="#recuperar">Esqueci minha senha</a>
             </div>
 
-            <button type="submit" className="btn-entrar">
-              <span>Entrar</span>
+            <button
+              type="submit"
+              className="btn-entrar"
+              disabled={carregando}
+            >
+              <span>{carregando ? 'Entrando...' : 'Entrar'}</span>
               <span>&gt;</span>
             </button>
           </form>
 
           {mensagem && (
-            <p className="mensagem-login" role="status">
+            <p className="mensagem-login" role="alert">
               {mensagem}
             </p>
           )}
@@ -120,5 +184,3 @@ export default function Login() {
     </div>
   )
 }
-
-

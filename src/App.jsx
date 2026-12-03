@@ -14,7 +14,10 @@ import { useCart } from './features/cart/useCart.js'
 import CheckoutPage from './features/checkout/CheckoutPage.jsx'
 import CompanyOrderQueue from './features/company-orders/CompanyOrderQueue.jsx'
 import Establishments from './features/establishments/Establishments.jsx'
+
 import Login from './features/auth/Login.jsx'
+import CadastroUsuario from './features/auth/CadastroUsuario.jsx'
+import { CadastroEmpresa } from './features/auth/CadastroEmpresa.jsx'
 
 function subscribeToRoute(listener) {
   window.addEventListener('hashchange', listener)
@@ -39,18 +42,21 @@ function AppContent() {
     closeCart,
     unitCount,
     incrementItem,
-    decrementItem
+    decrementItem,
   } = useCart()
 
+  // Estado global do campus selecionado
   const [campusSelecionado, setCampusSelecionado] = useState({
     id: 1,
     nome: 'Campus Central',
-    endereco: 'Rua das Palmeiras, 100'
+    endereco: 'Rua das Palmeiras, 100',
   })
 
   const isCheckout = route === '/checkout'
   const isLogin = route === '/login'
+  const isCustomerRegistration = route === '/cadastro'
   const isCompany = route === '/empresa'
+  const isCompanyRegistration = route === '/cadastro-empresa'
   const isOrders = route === '/pedidos'
 
   const companyId = /^\/estabelecimentos\/([0-9]+)$/.exec(route)?.[1]
@@ -67,7 +73,10 @@ function AppContent() {
 
   function returnFromPayment(storeId, reopenCart) {
     navigate(storeId ? `/estabelecimentos/${storeId}` : '/')
-    if (reopenCart) openCart()
+
+    if (reopenCart) {
+      openCart()
+    }
   }
 
   return (
@@ -78,34 +87,48 @@ function AppContent() {
           : `app-shell${isCheckout ? ' app-shell--checkout' : ''}`
       }
     >
-      {!isCustomer && !isCheckout && !isLogin && !isOrders && (
-        <header className="app-header">
-          <a className="app-brand" href="#/" aria-label="Pede Campus">
-            <BrandLogo />
-          </a>
-
-          <nav className="app-nav" aria-label="Navegação principal">
-            <a href="#/" aria-current={route === '/' ? 'page' : undefined}>
-              Empresas
+      {!isCustomer &&
+        !isCheckout &&
+        !isLogin &&
+        !isCustomerRegistration &&
+        !isCompanyRegistration &&
+        !isOrders && (
+          <header className="app-header">
+            <a className="app-brand" href="#/" aria-label="Pede Campus">
+              <BrandLogo />
             </a>
 
-            <a
-              href="#/empresa"
-              aria-current={isCompany ? 'page' : undefined}
-            >
-              Pedidos da empresa
-            </a>
+            <nav className="app-nav" aria-label="Navegação principal">
+              <a
+                href="#/"
+                aria-current={route === '/' ? 'page' : undefined}
+              >
+                Empresas
+              </a>
 
-            {unitCount > 0 && (
-              <button type="button" onClick={openCart}>
-                Carrinho ({unitCount})
-              </button>
-            )}
-          </nav>
-        </header>
+              <a
+                href="#/empresa"
+                aria-current={isCompany ? 'page' : undefined}
+              >
+                Pedidos da empresa
+              </a>
+
+              {!companyId && unitCount > 0 && (
+                <button type="button" onClick={openCart}>
+                  Carrinho ({unitCount})
+                </button>
+              )}
+            </nav>
+          </header>
+        )}
+
+      {isCustomer && (
+        <Establishments
+          companyId={companyId}
+          campusSelecionado={campusSelecionado}
+          setCampusSelecionado={setCampusSelecionado}
+        />
       )}
-
-      {isCustomer && <Establishments companyId={companyId} />}
 
       {isOrders && (
         <>
@@ -125,16 +148,28 @@ function AppContent() {
 
       {!isCustomer && !isOrders && (
         <div className="app-main">
-          {isCheckout && <CheckoutPage onBack={returnFromPayment} />}
+          {isCheckout && (
+            <CheckoutPage onBack={returnFromPayment} />
+          )}
+
           {isLogin && <Login />}
+
+          {isCustomerRegistration && <CadastroUsuario />}
+
+          {isCompanyRegistration && <CadastroEmpresa />}
+
           {isCompany && <CompanyOrderQueue />}
 
-          {!isCheckout && !isCompany && !isLogin && (
-            <section className="establishments">
-              <h1>Página não encontrada</h1>
-              <a href="#/">Voltar para empresas</a>
-            </section>
-          )}
+          {!isCheckout &&
+            !isCompany &&
+            !isLogin &&
+            !isCustomerRegistration &&
+            !isCompanyRegistration && (
+              <section className="establishments">
+                <h1>Página não encontrada</h1>
+                <a href="#/">Voltar para empresas</a>
+              </section>
+            )}
         </div>
       )}
 

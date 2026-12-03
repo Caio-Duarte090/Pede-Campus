@@ -1,57 +1,67 @@
-﻿import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import './Login.css';
+﻿
+import { useState } from 'react'
+import './Login.css'
+
+const API_URL = 'http://localhost:3001/api'
 
 export function CadastroUsuario() {
-  const [nome, setNome] = useState('');
-  const [email, setEmail] = useState('');
-  const [telefone, setTelefone] = useState('');
-  const [senha, setSenha] = useState('');
-  const [carregando, setCarregando] = useState(false);
-
-  const navigate = useNavigate();
+  const [nome, setNome] = useState('')
+  const [email, setEmail] = useState('')
+  const [telefone, setTelefone] = useState('')
+  const [senha, setSenha] = useState('')
+  const [carregando, setCarregando] = useState(false)
+  const [mensagem, setMensagem] = useState('')
 
   async function handleSubmit(event) {
-    event.preventDefault();
-    setCarregando(true);
+    event.preventDefault()
+    setMensagem('')
 
-    const dadosUsuario = {
-      nome: nome,
-      email: email,
-      telefone: telefone,
-      senha: senha,
-      fk_campus_id_campus: 1,
-    };
+    if (senha.length < 8) {
+      setMensagem('A senha deve possuir pelo menos 8 caracteres.')
+      return
+    }
+
+    setCarregando(true)
 
     try {
-      const resposta = await fetch('http://localhost:3000/api/clientes', {
+      const resposta = await fetch(`${API_URL}/clientes`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(dadosUsuario),
-      });
+        body: JSON.stringify({
+          nome: nome.trim(),
+          email: email.trim().toLowerCase(),
+          telefone: telefone.trim(),
+          senha,
+          fk_campus_id_campus: 1,
+        }),
+      })
 
-      const dados = await resposta.json();
+      const dados = await resposta.json()
 
-      if (resposta.ok) {
-        alert(dados.mensagem || 'Conta criada com sucesso!');
-        navigate('/'); // Redireciona para a tela de login ap├│s o cadastro
-      } else {
-        alert(dados.erro || 'Erro ao criar conta.');
+      if (!resposta.ok) {
+        setMensagem(
+          dados.error ||
+          dados.erro ||
+          dados.mensagem ||
+          'Não foi possível criar a conta.'
+        )
+        return
       }
+
+      alert('Conta criada com sucesso! Agora você já pode entrar.')
+      window.location.hash = '/login'
     } catch (erro) {
-      console.error('Erro na requisi├º├úo:', erro);
-      alert(
-        'N├úo foi poss├¡vel conectar ao servidor. Verifique se o back-end est├í rodando.',
-      );
+      console.error('Erro ao cadastrar cliente:', erro)
+      setMensagem('Não foi possível conectar ao servidor.')
     } finally {
-      setCarregando(false);
+      setCarregando(false)
     }
   }
 
   return (
-    <div className="login-container">
+    <div className="auth-login">
       <aside className="banner-lateral">
         <div className="logo">
           <span className="logo-icone">P</span>
@@ -60,10 +70,12 @@ export function CadastroUsuario() {
 
         <div className="banner-conteudo">
           <span className="badge-destaque">SEM FILA, SEM ATRASO</span>
+
           <h1>Seu intervalo merece ser mais tranquilo.</h1>
+
           <p>
-            Fa├ºa seu pedido antes, acompanhe o preparo e retire no campus quando
-            estiver pronto.
+            Faça seu pedido antes, acompanhe o preparo e retire no campus
+            quando estiver pronto.
           </p>
 
           <ul className="lista-passos">
@@ -86,81 +98,98 @@ export function CadastroUsuario() {
       <main className="formulario-area">
         <div className="formulario-box">
           <span className="subtitulo-topo">CRIE SUA CONTA</span>
+
           <h2>Comece agora</h2>
+
           <p className="instrucao">
             Preencha seus dados para criar seu perfil.
           </p>
 
           <form onSubmit={handleSubmit}>
             <div className="campo-grupo">
-              <label htmlFor="nome">Nome completo</label>
+              <label htmlFor="cadastro-nome">Nome completo</label>
               <input
-                id="nome"
+                id="cadastro-nome"
                 type="text"
                 placeholder="Seu nome"
                 value={nome}
-                onChange={e => setNome(e.target.value)}
+                onChange={(e) => setNome(e.target.value)}
                 required
               />
             </div>
 
             <div className="campo-grupo">
-              <label htmlFor="email">E-mail</label>
+              <label htmlFor="cadastro-email">E-mail</label>
               <input
-                id="email"
+                id="cadastro-email"
                 type="email"
                 placeholder="nome@faculdade.edu.br"
                 value={email}
-                onChange={e => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
 
             <div className="campo-grupo">
-              <label htmlFor="telefone">Telefone</label>
+              <label htmlFor="cadastro-telefone">Telefone</label>
               <input
-                id="telefone"
+                id="cadastro-telefone"
                 type="tel"
                 placeholder="(00) 00000-0000"
                 value={telefone}
-                onChange={e => setTelefone(e.target.value)}
+                onChange={(e) => setTelefone(e.target.value)}
                 required
               />
             </div>
 
             <div className="campo-grupo">
-              <label htmlFor="senha">Senha</label>
+              <label htmlFor="cadastro-senha">Senha</label>
               <input
-                id="senha"
+                id="cadastro-senha"
                 type="password"
-                placeholder="Sua senha"
+                placeholder="Mínimo de 8 caracteres"
                 value={senha}
-                onChange={e => setSenha(e.target.value)}
+                onChange={(e) => setSenha(e.target.value)}
                 required
               />
             </div>
 
-            <button type="submit" className="btn-entrar" disabled={carregando}>
-              <span>{carregando ? 'Criando conta...' : 'Criar conta'}</span>
+            <button
+              type="submit"
+              className="btn-entrar"
+              disabled={carregando}
+            >
+              <span>
+                {carregando ? 'Criando conta...' : 'Criar conta'}
+              </span>
               <span>&gt;</span>
             </button>
           </form>
 
+          {mensagem && (
+            <p className="mensagem-login" role="alert">
+              {mensagem}
+            </p>
+          )}
+
           <p className="texto-cadastro">
-            J├í possui uma conta? <Link to="/">Fazer login</Link>
+            Já possui uma conta? <a href="#/login">Fazer login</a>
           </p>
 
           <hr className="divisor" />
 
           <div className="area-empresa">
             <p>Quer vender dentro do campus?</p>
-            <Link to="/cadastro-empresa" className="btn-empresa">
+
+            <a href="#/cadastro-empresa" className="btn-empresa">
               <span>Cadastrar minha empresa</span>
               <span>&gt;</span>
-            </Link>
+            </a>
           </div>
         </div>
       </main>
     </div>
-  );
+  )
 }
+
+export default CadastroUsuario

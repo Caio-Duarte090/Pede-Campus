@@ -10,28 +10,37 @@ function OrderTracking() {
     const [carregando, setCarregando] = useState(true);
 
     const statusAnterior = useRef("");
-    const pedidoId = 3;
+
+    const pedidoId = sessionStorage.getItem("ultimoPedidoId");
 
     useEffect(() => {
         let ativo = true;
 
         async function carregarPedido() {
+            if (!pedidoId) {
+                setErro("Nenhum pedido recente foi encontrado. Faça um pedido para acompanhar.");
+                setCarregando(false);
+                return;
+            }
+
             try {
                 const dados = await buscarPedido(pedidoId);
 
                 if (!ativo) return;
 
+                const statusAtual = dados.preparationStatus || dados.status;
+
                 if (
                     statusAnterior.current !== "" &&
                     statusAnterior.current !== "pronto" &&
-                    dados.status === "pronto"
+                    statusAtual === "pronto"
                 ) {
                     setAviso(
                         "Seu pedido está pronto! Já pode realizar a retirada."
                     );
                 }
 
-                statusAnterior.current = dados.status;
+                statusAnterior.current = statusAtual;
                 setPedido(dados);
                 setErro("");
             } catch (error) {
@@ -56,7 +65,7 @@ function OrderTracking() {
             ativo = false;
             clearInterval(intervalo);
         };
-    }, []);
+    }, [pedidoId]);
 
     if (carregando && !pedido) {
         return (
@@ -102,28 +111,34 @@ function OrderTracking() {
         }
     ];
 
-    const cancelado = pedido.status === "cancelado";
+    const statusAtual = pedido.preparationStatus || pedido.status;
+
+    const cancelado =
+        pedido.status === "cancelado" ||
+        statusAtual === "cancelado";
 
     const indiceAtual = etapas.findIndex(
-        (etapa) => etapa.status === pedido.status
+        (etapa) => etapa.status === statusAtual
     );
 
     let mensagemStatus = "";
 
     if (cancelado) {
         mensagemStatus = "Seu pedido foi cancelado.";
-    } else if (pedido.status === "pronto") {
+    } else if (statusAtual === "pronto") {
         mensagemStatus = "Seu pedido está pronto! Já pode realizar a retirada.";
-    } else if (pedido.status === "em_preparo") {
+    } else if (statusAtual === "em_preparo") {
         mensagemStatus = "A cozinha está preparando seu pedido.";
     } else {
         mensagemStatus = "Seu pedido foi recebido e aguarda preparação.";
     }
 
+    const numeroPedido = `PC-${String(pedido.orderId).padStart(4, "0")}`;
+
     return (
         <main className="main-content">
 
-            {aviso && pedido.status === "pronto" && (
+            {aviso && statusAtual === "pronto" && (
                 <div className="order-notification">
                     <strong>🎉 Pedido pronto!</strong>
                     <p>{aviso}</p>
@@ -139,7 +154,7 @@ function OrderTracking() {
 
             <div className="page-title">
                 <small className="order-number">
-                    PEDIDO #{pedido.numeroPedido}
+                    PEDIDO #{numeroPedido}
                 </small>
 
                 <h1>Acompanhe seu pedido</h1>
@@ -154,7 +169,7 @@ function OrderTracking() {
                         <div className="clock-icon">
                             {cancelado
                                 ? "!"
-                                : pedido.status === "pronto"
+                                : statusAtual === "pronto"
                                 ? "✓"
                                 : "◷"}
                         </div>
@@ -164,9 +179,9 @@ function OrderTracking() {
                             <strong>
                                 {cancelado
                                     ? "Pedido cancelado"
-                                    : pedido.status === "pronto"
+                                    : statusAtual === "pronto"
                                     ? "Pronto para retirada!"
-                                    : pedido.status === "em_preparo"
+                                    : statusAtual === "em_preparo"
                                     ? "Seu pedido está em preparo"
                                     : "Aguardando preparação"}
                             </strong>

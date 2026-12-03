@@ -31,8 +31,17 @@ function CheckoutPage({ onBack }) {
     setPending(true)
     setError('')
     try {
-      const created = await createOrder({ ...makeOrderPayload(cart, idempotencyRef.current.key), paymentMethod })
-      if (!created || !created.orderId || !created.status) throw new Error('Invalid order response')
+      const created = await createOrder({
+        ...makeOrderPayload(cart, idempotencyRef.current.key),
+        paymentMethod,
+      })
+
+      if (!created || !created.orderId || !created.status) {
+        throw new Error('Invalid order response')
+      }
+
+      sessionStorage.setItem('ultimoPedidoId', String(created.orderId))
+
       setOrder(created)
       clearCart()
     } catch (requestError) {
@@ -97,6 +106,13 @@ function CheckoutPage({ onBack }) {
             </div>
           )}
           <button type="button" className="checkout__button checkout__button--secondary" onClick={backToStore}>Voltar à loja</button>
+          <button
+            type="button"
+            className="checkout__button"
+            onClick={() => {
+              window.location.hash = '#/pedidos'
+            }}
+          >Acompanhar pedido</button>
         </section>
       ) : cart.status === 'empty' ? (
         <section className="checkout__empty" role="status"><h2>Seu carrinho está vazio</h2><p>Adicione itens antes de finalizar o pedido.</p><button className="checkout__button checkout__button--secondary" onClick={backToStore} type="button">Voltar à loja</button></section>
