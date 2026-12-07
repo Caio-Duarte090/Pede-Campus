@@ -17,6 +17,15 @@ function getCompanyId(request) {
   return Number.isSafeInteger(id) && id <= MAX_INT ? id : null;
 }
 
+
+function canManage(request, response, companyId) {
+  if (request.auth?.role !== 'company' || request.auth.companyId !== companyId) {
+    response.status(403).json({ error: 'Acesso permitido somente à própria loja.' });
+    return false;
+  }
+  return true;
+}
+
 function getProductId(request) {
   const value = request.params.productId;
 
@@ -74,6 +83,7 @@ function serializeProduct(row) {
     stockQuantity: Math.max(Number(row.stockQuantity) || 0, 0),
     companyId: row.companyId,
     companyName: row.companyName ?? '',
+    expiryDate: row.expiryDate || null,
     ...(row.active !== undefined ? { active: row.active } : {}),
   };
 }
@@ -88,7 +98,8 @@ const SELECT_PRODUCTS = `
     p.categoria AS category,
     (p.preco_base * 100)::bigint AS "unitPriceCents",
     GREATEST(COALESCE(p.qtd_estoque, 0), 0) AS "stockQuantity",
-    p.ativo AS active
+    p.ativo AS active,
+    p.data_validade AS "expiryDate"
   FROM ESTABELECIMENTO e
   LEFT JOIN PRODUTO p
     ON p.FK_ESTABELECIMENTO_id_empresa = e.id_empresa
@@ -150,6 +161,7 @@ router.get('/gerenciamento', async (request, response) => {
     response.status(400).json({ error: 'Invalid request' });
     return;
   }
+  if (!canManage(request, response, companyId)) return;
 
   try {
     const products = await listProducts(companyId, true);
@@ -189,6 +201,8 @@ router.post('/', async (request, response) => {
     response.status(400).json({ error: 'Invalid product data' });
     return;
   }
+
+  if (!canManage(request, response, companyId)) return;
 
   const client = await pool.connect();
 
@@ -261,6 +275,7 @@ router.put('/:productId', async (request, response) => {
     response.status(400).json({ error: 'Invalid product data' });
     return;
   }
+  if (!canManage(request, response, companyId)) return;
 
   try {
     const result = await pool.query(
@@ -304,6 +319,7 @@ router.patch('/:productId/status', async (request, response) => {
     response.status(400).json({ error: 'Invalid request' });
     return;
   }
+  if (!canManage(request, response, companyId)) return;
 
   try {
     const result = await pool.query(
@@ -328,5 +344,116 @@ router.patch('/:productId/status', async (request, response) => {
     response.status(500).json({ error: 'Unable to update product status' });
   }
 });
+
+
+// Ajuste manual de estoque e validade: somente a própria loja pode alterar.
+router.patch('/:productId/estoque', async (request, response) => {
+  const companyId = getCompanyId(request); const productId = getProductId(request);
+  const quantity = request.body?.quantity; const expiryDate = request.body?.expiryDate || null;
+  if (!companyId || !productId || !Number.isInteger(quantity) || quantity < 0 || quantity > MAX_INT || (expiryDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate))) return response.status(400).json({ error: 'Informe quantidade e validade válidas.' });
+  if (!canManage(request, response, companyId)) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const updated = await client.query(`UPDATE PRODUTO SET qtd_estoque=$1, data_validade=$2 WHERE id_produto=$3 AND FK_ESTABELECIMENTO_id_empresa=$4 RETURNING qtd_estoque AS quantity, data_validade AS "expiryDate"`, [quantity, expiryDate, productId, companyId]);
+    if (!updated.rowCount) { await client.query('ROLLBACK'); return response.status(404).json({ error: 'Produto não encontrado.' }); }
+    await client.query(`INSERT INTO ESTOQUE (quantidade_atual,data_atualizacao,tipo_entrada_saida,FK_PRODUTO_id_produto,observacao) VALUES ($1,CURRENT_DATE,'ajuste',$2,'Ajuste manual realizado pela loja')`, [quantity, productId]);
+    await client.query('COMMIT'); return response.json(updated.rows[0]);
+  } catch { await client.query('ROLLBACK'); return response.status(500).json({ error: 'Não foi possível atualizar o estoque.' }); }
+  finally { client.release(); }
+});
+
+
+// Consulta os alertas de estoque e validade da própria loja.
+router.get('/alertas', async (request, response) => {
+  const companyId = getCompanyId(request);
+
+  if (!companyId) {
+    return response.status(400).json({
+      error: 'Identificação da empresa inválida.',
+    });
+  }
+
+  if (!canManage(request, response, companyId)) return;
+
+  try {
+    const result = await pool.query(
+      `SELECT
+        id_produto AS "productId",
+        nome AS name,
+        GREATEST(COALESCE(qtd_estoque, 0), 0) AS "stockQuantity",
+        data_validade AS "expiryDate",
+        CASE
+          WHEN data_validade IS NOT NULL
+          THEN data_validade - CURRENT_DATE
+          ELSE NULL
+        END AS "daysUntilExpiry"
+      FROM PRODUTO
+      WHERE FK_ESTABELECIMENTO_id_empresa = $1
+        AND ativo = TRUE
+        AND (
+          COALESCE(qtd_estoque, 0) <= 5
+          OR data_validade <= CURRENT_DATE + 3
+        )
+      ORDER BY data_validade ASC NULLS LAST, nome ASC`,
+      [companyId],
+    );
+
+    const alerts = [];
+
+    for (const product of result.rows) {
+      const quantity = Number(product.stockQuantity);
+      const days = product.daysUntilExpiry === null
+        ? null
+        : Number(product.daysUntilExpiry);
+
+      // Alerta de estoque baixo.
+      if (quantity <= 5) {
+        alerts.push({
+          type: 'estoque_baixo',
+          message: `Estoque baixo: ${product.name} possui ${quantity} unidade(s).`,
+          productId: product.productId,
+          productName: product.name,
+          stockQuantity: quantity,
+        });
+      }
+
+      // Alerta de produto vencido.
+      if (days !== null && days < 0) {
+        alerts.push({
+          type: 'vencido',
+          message: `Produto vencido: ${product.name}.`,
+          productId: product.productId,
+          productName: product.name,
+          expiryDate: product.expiryDate,
+          daysUntilExpiry: days,
+        });
+      }
+      // Alerta de produto próximo do vencimento.
+      else if (days !== null && days <= 3) {
+        alerts.push({
+          type: 'proximo_vencimento',
+          message: `Atenção: ${product.name} vence em ${days} dia(s).`,
+          productId: product.productId,
+          productName: product.name,
+          expiryDate: product.expiryDate,
+          daysUntilExpiry: days,
+        });
+      }
+    }
+
+    return response.status(200).json({
+      total: alerts.length,
+      alerts,
+    });
+  } catch (error) {
+    console.error('Stock alerts request failed:', error.message);
+
+    return response.status(500).json({
+      error: 'Não foi possível consultar os alertas de estoque.',
+    });
+  }
+});
+
 
 export default router;

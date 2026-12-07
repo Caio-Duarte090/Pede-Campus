@@ -56,3 +56,15 @@ export function cancelOrder(orderId) {
     }
   )
 }
+
+export function createAsaasPayment(orderId, paymentMethod, cpfCnpj) {
+  return requestJson(`/api/pagamentos/pedidos/${encodeURIComponent(orderId)}/asaas`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paymentMethod, cpfCnpj }),
+  })
+}
+
+export function getOrder(orderId) {
+  return requestJson(`/api/pedidos/${encodeURIComponent(orderId)}`);
+}

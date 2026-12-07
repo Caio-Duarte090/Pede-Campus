@@ -1,5 +1,5 @@
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { pool } from '../db/pool.js';
 
 const MAX_INT = 2147483647;
@@ -95,12 +95,42 @@ async function loadItems(client, orderId) {
   });
 }
 
+// Consulta os totais de pedidos do cliente autenticado.
+export async function getCustomerOrderSummary({ customerId }) {
+  const result = await pool.query(
+    `SELECT
+       COUNT(*) FILTER (
+         WHERE LOWER(TRIM(COALESCE(p.status_preparo, '')))
+           NOT IN ('retirado', 'retirada', 'cancelado', 'cancelada')
+           AND LOWER(TRIM(COALESCE(p.status, '')))
+           NOT IN ('retirado', 'retirada', 'cancelado', 'cancelada')
+       )::integer AS "inProgress",
+
+       COUNT(*) FILTER (
+         WHERE LOWER(TRIM(COALESCE(p.status_preparo, '')))
+           IN ('retirado', 'retirada')
+           OR LOWER(TRIM(COALESCE(p.status, '')))
+           IN ('retirado', 'retirada')
+       )::integer AS "retired"
+
+     FROM PEDIDO p
+     WHERE p.FK_CLIENTE_id_cliente = $1`,
+    [customerId],
+  );
+
+  return result.rows[0] || {
+    inProgress: 0,
+    retired: 0,
+  };
+}
+
 // Criação de pedido.
 export async function createOrder({
   customerId,
   companyId,
   items,
   paymentMethod,
+  promotionId,
   idempotencyKey,
   payloadHash,
 }) {
@@ -224,8 +254,39 @@ export async function createOrder({
       throw new OrderError(400, 'Order total exceeds supported range');
     }
 
-    const pickupCode = `RET-${randomBytes(6).toString('hex').toUpperCase()}`;
+    let discountCents = 0n;
 
+    if (promotionId !== null) {
+      const promotion = await client.query(
+        `SELECT percentual_desconto AS discount
+         FROM PROMOCAO
+         WHERE id_promocao = $1
+           AND FK_ESTABELECIMENTO_id_empresa = $2
+           AND ativo = TRUE
+           AND CURRENT_DATE BETWEEN data_inicio AND data_fim
+         FOR UPDATE`,
+        [promotionId, companyId],
+      );
+
+      if (!promotion.rowCount) {
+        throw new OrderError(409, 'Promotion is no longer available');
+      }
+
+      const discountBasis = BigInt(
+        Math.round(Number(promotion.rows[0].discount) * 100),
+      );
+
+      discountCents = (total * discountBasis + 5000n) / 10000n;
+
+      if (discountCents > total) {
+        discountCents = total;
+      }
+    }
+
+    const subtotalCents = total;
+    total -= discountCents;
+
+    // O código será definido depois que o banco gerar o ID do pedido.
     const inserted = await client.query(
       `INSERT INTO PEDIDO (
           valor_total,
@@ -234,6 +295,7 @@ export async function createOrder({
           status,
           FK_CLIENTE_id_cliente,
           FK_ESTABELECIMENTO_id_empresa,
+          FK_PROMOCAO_id_promocao,
           idempotency_key,
           payload_hash,
           nome_estabelecimento_snapshot,
@@ -242,9 +304,10 @@ export async function createOrder({
        )
        VALUES (
           $1::numeric / 100,
-          $2,
+          NULL,
           CURRENT_TIMESTAMP,
           'aguardando_pagamento',
+          $2,
           $3,
           $4,
           $5,
@@ -256,9 +319,9 @@ export async function createOrder({
        RETURNING id_pedido`,
       [
         total.toString(),
-        pickupCode,
         customerId,
         companyId,
+        promotionId,
         idempotencyKey,
         payloadHash,
         company.rows[0].nome,
@@ -267,6 +330,16 @@ export async function createOrder({
     );
 
     const orderId = inserted.rows[0].id_pedido;
+
+    // Gera o código curto usando o ID real do pedido.
+    const pickupCode = `A-${String(orderId).padStart(3, '0')}`;
+
+    await client.query(
+      `UPDATE PEDIDO
+          SET codigo_retirada = $2
+        WHERE id_pedido = $1`,
+      [orderId, pickupCode],
+    );
 
     for (const item of pricedItems) {
       const stockUpdate = await client.query(
@@ -319,22 +392,6 @@ export async function createOrder({
     );
 
     await client.query(
-      `INSERT INTO NOTIFICACAO_EMPRESA (
-          FK_ESTABELECIMENTO_id_empresa,
-          FK_PEDIDO_id_pedido,
-          tipo,
-          mensagem
-       )
-       VALUES (
-          $1,
-          $2,
-          'pedido_recebido',
-          'Novo pedido recebido e aguardando preparo'
-       )`,
-      [companyId, orderId],
-    );
-
-    await client.query(
       `INSERT INTO PAGAMENTO (
           forma_pagamento,
           valor,
@@ -356,6 +413,9 @@ export async function createOrder({
         preparationStatus: 'recebido',
         paymentStatus: 'pendente',
         totalCents: Number(total),
+        subtotalCents: Number(subtotalCents),
+        discountCents: Number(discountCents),
+        promotionId,
         companyName: company.rows[0].nome,
         pickupLocation: company.rows[0].localizacao_campus ?? '',
         paymentMethod,
@@ -554,6 +614,7 @@ export function normalizeOrderInput(body) {
     items,
     idempotencyKey,
     paymentMethod,
+    promotionId = null,
   } = body;
 
   if (
@@ -565,7 +626,8 @@ export function normalizeOrderInput(body) {
     items.length > 100 ||
     typeof idempotencyKey !== 'string' ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey) ||
-    !['pix', 'cartao'].includes(paymentMethod)
+    !['pix', 'cartao'].includes(paymentMethod) ||
+    !(promotionId === null || (Number.isInteger(promotionId) && promotionId > 0 && promotionId <= MAX_INT))
   ) {
     throw new OrderError(400, 'Invalid request');
   }
@@ -607,6 +669,7 @@ export function normalizeOrderInput(body) {
     companyId,
     items: normalizedItems,
     paymentMethod,
+    promotionId,
   });
 
   const payloadHash = createHash('sha256')
@@ -617,6 +680,7 @@ export function normalizeOrderInput(body) {
     companyId,
     items: normalizedItems,
     paymentMethod,
+    promotionId,
     idempotencyKey: idempotencyKey.toLowerCase(),
     payloadHash,
   };

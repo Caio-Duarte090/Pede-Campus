@@ -1,0 +1,13 @@
+.auth-recuperacao .banner-conteudo h1 {
+  max-width: 520px;
+}
+
+.auth-recuperacao .formulario-box {
+  max-width: 410px;
+}
+
+.auth-recuperacao .btn-entrar:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  transform: none;
+}

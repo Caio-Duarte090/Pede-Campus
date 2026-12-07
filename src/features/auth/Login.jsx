@@ -1,13 +1,14 @@
-﻿
+import BrandLogo from '../../components/BrandLogo.jsx'
+
 import './auth.css'
 import { useState } from 'react'
 
-const API_URL = 'http://localhost:3001/api'
+const API_URL = '/api'
 
-export default function Login() {
+export default function Login({ tipoInicial = 'cliente' }) {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
-  const [tipoConta, setTipoConta] = useState('cliente')
+  const [tipoConta, setTipoConta] = useState(tipoInicial)
   const [mensagem, setMensagem] = useState('')
   const [carregando, setCarregando] = useState(false)
 
@@ -38,6 +39,9 @@ export default function Login() {
         return
       }
 
+      // Evita reaproveitar dados de uma sessão anterior de outro perfil.
+      sessionStorage.removeItem('pedeCampusEmpresa')
+      sessionStorage.removeItem('pedeCampusCliente')
       sessionStorage.setItem('pedeCampusToken', dados.token)
       sessionStorage.setItem('pedeCampusTipo', tipoConta)
 
@@ -47,6 +51,7 @@ export default function Login() {
           JSON.stringify(dados.empresa)
         )
         window.location.hash = '/empresa'
+        window.dispatchEvent(new HashChangeEvent('hashchange'))
       } else {
         sessionStorage.setItem(
           'pedeCampusCliente',
@@ -65,10 +70,7 @@ export default function Login() {
   return (
     <div className="auth-login">
       <aside className="banner-lateral">
-        <div className="logo">
-          <span className="logo-icone">P</span>
-          <span className="logo-texto">PedeCampus</span>
-        </div>
+        <div className="logo logo--brand"><BrandLogo /></div>
 
         <div className="banner-conteudo">
           <span className="badge-destaque">SEM FILA, SEM ATRASO</span>
@@ -145,7 +147,7 @@ export default function Login() {
             </div>
 
             <div className="esqueci-senha">
-              <a href="#recuperar">Esqueci minha senha</a>
+              <a href="#/esqueci-senha">Esqueci minha senha</a>
             </div>
 
             <button

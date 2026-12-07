@@ -40,9 +40,42 @@ function OrderTracking() {
                     );
                 }
 
+                if (
+                    statusAnterior.current !== "" &&
+                    statusAnterior.current !== "retirado" &&
+                    statusAtual === "retirado"
+                ) {
+                    setAviso("Seu pedido foi retirado com sucesso!");
+                }
+
                 statusAnterior.current = statusAtual;
                 setPedido(dados);
                 setErro("");
+
+                try {
+                    const savedOrders = JSON.parse(
+                        localStorage.getItem("pedeCampusPedidos") || "[]"
+                    );
+
+                    if (Array.isArray(savedOrders)) {
+                        localStorage.setItem(
+                            "pedeCampusPedidos",
+                            JSON.stringify(
+                                savedOrders.map((item) =>
+                                    String(item.orderId) === String(dados.orderId)
+                                        ? {
+                                            ...item,
+                                            ...dados,
+                                            status: dados.status || statusAtual
+                                        }
+                                        : item
+                                )
+                            )
+                        );
+                    }
+                } catch {
+                    // O acompanhamento continua funcionando mesmo sem armazenamento local.
+                }
             } catch (error) {
                 if (ativo) {
                     setErro(
@@ -108,14 +141,19 @@ function OrderTracking() {
             status: "pronto",
             titulo: "Pronto para retirada",
             descricao: "Seu pedido está disponível no balcão."
+        },
+        {
+            status: "retirado",
+            titulo: "Retirado",
+            descricao: "Seu pedido foi retirado com sucesso!"
         }
     ];
 
     const statusAtual = pedido.preparationStatus || pedido.status;
 
     const cancelado =
-        pedido.status === "cancelado" ||
-        statusAtual === "cancelado";
+        ["cancelado", "canceled", "cancelled"].includes(String(pedido.status).toLowerCase()) ||
+        ["cancelado", "canceled", "cancelled"].includes(String(statusAtual).toLowerCase());
 
     const indiceAtual = etapas.findIndex(
         (etapa) => etapa.status === statusAtual
@@ -125,6 +163,8 @@ function OrderTracking() {
 
     if (cancelado) {
         mensagemStatus = "Seu pedido foi cancelado.";
+    } else if (statusAtual === "retirado") {
+        mensagemStatus = "Seu pedido foi retirado com sucesso!";
     } else if (statusAtual === "pronto") {
         mensagemStatus = "Seu pedido está pronto! Já pode realizar a retirada.";
     } else if (statusAtual === "em_preparo") {
@@ -138,9 +178,13 @@ function OrderTracking() {
     return (
         <main className="main-content">
 
-            {aviso && statusAtual === "pronto" && (
+            {aviso && (statusAtual === "pronto" || statusAtual === "retirado") && (
                 <div className="order-notification">
-                    <strong>🎉 Pedido pronto!</strong>
+                    <strong>
+                        {statusAtual === "retirado"
+                            ? "Pedido retirado!"
+                            : "🎉 Pedido pronto!"}
+                    </strong>
                     <p>{aviso}</p>
                 </div>
             )}
@@ -169,7 +213,7 @@ function OrderTracking() {
                         <div className="clock-icon">
                             {cancelado
                                 ? "!"
-                                : statusAtual === "pronto"
+                                : statusAtual === "pronto" || statusAtual === "retirado"
                                 ? "✓"
                                 : "◷"}
                         </div>
@@ -179,6 +223,8 @@ function OrderTracking() {
                             <strong>
                                 {cancelado
                                     ? "Pedido cancelado"
+                                    : statusAtual === "retirado"
+                                    ? "Pedido retirado!"
                                     : statusAtual === "pronto"
                                     ? "Pronto para retirada!"
                                     : statusAtual === "em_preparo"

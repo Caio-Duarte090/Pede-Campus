@@ -1,15 +1,12 @@
+import BrandLogo from './BrandLogo.jsx'
 
-function Sidebar() {
+function Sidebar({ className = "" }) {
     return (
-        <aside className="sidebar">
+        <aside className={`sidebar ${className}`}>
 
             {/* LOGO OFICIAL */}
-            <div className="logo">
-                <img
-                    src="/logo-pedecampus.png"
-                    alt="PedeCampus"
-                    className="logo-image"
-                />
+            <div className="logo logo--brand">
+                <BrandLogo />
             </div>
 
             {/* MENU LATERAL */}
@@ -48,8 +45,8 @@ function Sidebar() {
                 <h3>Possui uma empresa?</h3>
                 <p>Gerencie produtos, pedidos e estoque</p>
 
-                <a href="/empresa">Área da empresa</a>
-                <a href="/empresa/cadastro">Cadastrar empresa</a>
+                <a href="#/login-empresa">Área da empresa</a>
+                <a href="#/cadastro-empresa">Cadastrar empresa</a>
             </div>
 
         </aside>
