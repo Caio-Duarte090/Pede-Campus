@@ -29,9 +29,11 @@ function CheckoutPage({ onBack }) {
   const [error, setError] = useState('')
   const [cancelPrompt, setCancelPrompt] = useState(false)
   const [cancelError, setCancelError] = useState('')
+  const [draftSignature, setDraftSignature] = useState('')
 
   const idempotencyRef = useRef({ signature: '', key: '' })
   const draftOrderRef = useRef(null)
+  const actionLockRef = useRef(false)
 
   const discountCents = selectedPromotion
     ? calculateDiscountCents(cart.totalCents || 0, selectedPromotion.discount)
@@ -39,8 +41,18 @@ function CheckoutPage({ onBack }) {
 
   const finalTotalCents = Math.max(0, (cart.totalCents || 0) - discountCents)
 
+  const promotionId = selectedPromotion?.promotionId ?? null
+  const orderSignature = JSON.stringify({
+    companyId: cart.companyId,
+    promotionId,
+    items: cart.items.map(({ productId, quantity }) => ({
+      productId,
+      quantity,
+    })),
+  })
+
   const submitOrder = async () => {
-    if (!cart.canSubmit || pending) return
+    if (!cart.canSubmit || pending || actionLockRef.current) return
 
     const documentDigits = cpfCnpj.replace(/\D/g, '')
 
@@ -49,16 +61,7 @@ function CheckoutPage({ onBack }) {
       return
     }
 
-    const promotionId = selectedPromotion?.promotionId ?? null
-
-    const signature = JSON.stringify({
-      companyId: cart.companyId,
-      promotionId,
-      items: cart.items.map(({ productId, quantity }) => ({
-        productId,
-        quantity,
-      })),
-    })
+    const signature = orderSignature
 
     if (idempotencyRef.current.signature !== signature) {
       idempotencyRef.current = {
@@ -67,12 +70,16 @@ function CheckoutPage({ onBack }) {
       }
 
       draftOrderRef.current = null
+      setDraftSignature('')
     }
 
     if (!idempotencyRef.current.key) {
       setError('Este navegador não conseguiu preparar o envio seguro. Atualize a página e tente novamente.')
       return
     }
+
+    // State updates are asynchronous; this ref closes the double-click race.
+    actionLockRef.current = true
 
     setPending(true)
     setError('')
@@ -106,9 +113,15 @@ function CheckoutPage({ onBack }) {
           order: created,
           paymentMethod: selectedMethod,
         }
+        setDraftSignature(signature)
       }
 
-      sessionStorage.setItem('ultimoPedidoId', String(created.orderId))
+      try {
+        sessionStorage.setItem('ultimoPedidoId', String(created.orderId))
+      } catch {
+        // The last-order hint is optional and must not block payment creation.
+        console.warn('Não foi possível salvar o último pedido nesta sessão.')
+      }
 
       // Solicita a cobrança ao Asaas.
       const paymentResult = await createAsaasPayment(
@@ -165,13 +178,15 @@ function CheckoutPage({ onBack }) {
         orderErrorMessage(requestError),
       )
     } finally {
+      actionLockRef.current = false
       setPending(false)
     }
   }
 
   const confirmCancel = async () => {
-    if (!order?.orderId || pending) return
+    if (!order?.orderId || pending || actionLockRef.current) return
 
+    actionLockRef.current = true
     setPending(true)
     setCancelError('')
 
@@ -186,6 +201,7 @@ function CheckoutPage({ onBack }) {
           : 'Não foi possível cancelar o pedido. Tente novamente.',
       )
     } finally {
+      actionLockRef.current = false
       setPending(false)
     }
   }
@@ -476,7 +492,7 @@ function CheckoutPage({ onBack }) {
                   name="payment-method"
                   value="pix"
                   checked={paymentMethod === 'pix'}
-                  disabled={pending || Boolean(draftOrderRef.current)}
+                  disabled={pending || draftSignature === orderSignature}
                   onChange={(event) => setPaymentMethod(event.target.value)}
                 />
 
@@ -501,7 +517,7 @@ function CheckoutPage({ onBack }) {
                   name="payment-method"
                   value="cartao"
                   checked={paymentMethod === 'cartao'}
-                  disabled={pending || Boolean(draftOrderRef.current)}
+                  disabled={pending || draftSignature === orderSignature}
                   onChange={(event) => setPaymentMethod(event.target.value)}
                 />
 

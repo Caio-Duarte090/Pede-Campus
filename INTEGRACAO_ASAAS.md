@@ -14,7 +14,7 @@ Não use prefixo `VITE_` para a chave. Não compartilhe nem versione o `.env`. G
 
 ## 2. Atualizar o banco
 
-No pgAdmin, abra o banco `pedecampus` > Query Tool e execute o arquivo `database/migrations/007_asaas_payments.sql`.
+No pgAdmin, abra o banco `pedecampus` > Query Tool e aplique as migrations pendentes na ordem descrita no README. A migration `007_asaas_payments.sql` cria o vínculo com o Asaas, e a `009_asaas_charge_attempt.sql` registra tentativas de cobrança para conciliação.
 
 ## 3. Iniciar
 
@@ -35,9 +35,9 @@ npm.cmd run dev
 
 ## 4. Diagnóstico da integração
 
-Com o backend iniciado, abra `http://localhost:5173/api/pagamentos/asaas/diagnostico`. O endpoint informa se o PostgreSQL está conectado, se as colunas da migration 007 existem e se a chave do Sandbox foi carregada. Ele nunca retorna a chave.
+Com o backend iniciado, abra `http://localhost:5173/api/pagamentos/asaas/diagnostico`. O endpoint informa se o PostgreSQL está conectado, se as migrations 007 e 009 estão prontas e se a chave do Sandbox foi carregada. Ele nunca retorna a chave.
 
-Se `migration007` aparecer como `missing_columns`, execute novamente `database/migrations/007_asaas_payments.sql` no banco `pedecampus`. Se `apiKey` aparecer como `missing_or_placeholder`, confira `ASAAS_API_KEY` no `.env` da raiz do projeto e reinicie o backend.
+Se `migration007` ou `migration009` aparecer como `missing_columns`, aplique a migration correspondente no banco `pedecampus`. Se `apiKey` aparecer como `missing_or_placeholder`, confira `ASAAS_API_KEY` no `.env` da raiz do projeto e reinicie o backend.
 
 ## 5. Dados do pagador
 
@@ -55,6 +55,8 @@ No checkout, o pagador informa CPF ou CNPJ. O backend envia esse documento ao As
 Configure no painel Sandbox do Asaas um webhook com URL pública HTTPS terminando em `/api/webhooks/asaas`, versão v3 e token de autenticação igual ao `ASAAS_WEBHOOK_TOKEN`. O endereço `localhost` não é acessível pelo Asaas; para testar localmente, use um túnel HTTPS confiável (por exemplo, ngrok) ou publique o backend em ambiente de teste. Habilite os eventos `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_DELETED` e `PAYMENT_REFUNDED`.
 
 O webhook valida o header `asaas-access-token`. Nunca use a API Key como token do webhook.
+
+Se um estorno ficar em `estorno_pendente`, confira a situação da cobrança no painel do Asaas e a entrega do evento `PAYMENT_REFUNDED` antes de solicitar outro estorno. Use o ID da cobrança para conciliar o registro do aplicativo com o do provedor.
 
 ## Observação
 

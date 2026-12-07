@@ -25,15 +25,17 @@ Aplicação web para pedidos e retirada de produtos dentro do campus.
 
 Crie um banco PostgreSQL chamado `pedecampus`.
 
-Execute, nesta ordem, os arquivos SQL:
+Em um banco vazio, execute os arquivos SQL nesta ordem:
 
 1. `database/schema.sql`
-2. As migrations de `database/migrations/`, em ordem numérica (`001` até `005`)
+2. As migrations de `database/migrations/`, de `003` a `010`, em ordem numérica
 3. `database/seed.sql` (se desejar carregar os dados de demonstração)
+
+O `schema.sql` já incorpora as migrations `001` e `002`. Em um banco existente, aplique apenas as migrations pendentes, em ordem, sem recriar o esquema.
 
 ### 2. Configurar o backend
 
-Na raiz do projeto, copie `.env.example` para `.env` e preencha os dados do PostgreSQL. No PowerShell do Windows, use:
+Se ainda não existir um `.env` na raiz do projeto, copie `.env.example` e preencha os dados do PostgreSQL. No PowerShell do Windows, use:
 
 ```powershell
 Copy-Item .env.example .env
@@ -92,15 +94,13 @@ O Vite já está configurado para encaminhar as chamadas `/api` para `http://loc
 - Fila, notificações e histórico de pedidos
 - Cadastro, edição e ativação/desativação de produtos
 - Consulta do estoque
-- Cadastro local de promoções
+- Cadastro de promoções
 - Visualização dos dados da empresa
 
 ## Observações de integração
 
 - A autenticação e os pedidos dependem do backend e do PostgreSQL configurados.
 - O histórico exibido na área do cliente é mantido no armazenamento local do navegador, pois a API atual não possui uma rota de listagem de pedidos do cliente.
-- A tela de promoções salva os registros no navegador; a API ainda não possui endpoints de campanhas.
-- A API de produtos permite informar estoque inicial, mas ainda não oferece endpoint para ajustar o estoque depois do cadastro.
 - Os dados de perfil do cliente são mantidos localmente nesta versão; a API atual não possui endpoint para edição do perfil.
 
 
@@ -118,23 +118,17 @@ Depois de executar `database/seed.sql`, use estes dados na opção **Cliente** d
 
 A senha do seed está em texto simples apenas para facilitar o primeiro teste; após o login, a API a substitui por um hash. Para testar a área da empresa, cadastre um estabelecimento pela tela de cadastro de empresa.
 
-## Atualizações de promoções e estoque
+## Promoções e estoque
 
-Esta versão inclui promoções persistidas no PostgreSQL e aplicadas no servidor ao criar o pedido, além de ajuste de quantidade e data de validade por produto.
-
-Antes de iniciar a aplicação em um banco já existente, execute a migração `database/migrations/006_promotions_stock_expiry.sql` (depois das migrações anteriores, especialmente `004_products_stock.sql`). Exemplo com PostgreSQL:
-
-```bash
-psql -U SEU_USUARIO -d SEU_BANCO -f database/migrations/006_promotions_stock_expiry.sql
-```
-
-Depois, inicie backend e frontend normalmente. A conta da empresa só consegue gerenciar produtos, estoque e promoções da própria loja. No checkout, o cliente verá apenas promoções ativas e dentro do período de validade da loja selecionada; o backend valida novamente a promoção e calcula o desconto antes de gravar o pedido.
+O PostgreSQL armazena as promoções e as quantidades e datas de validade dos produtos. A conta da empresa gerencia produtos, estoque e promoções da própria loja. O checkout mostra as promoções vigentes da loja selecionada. O backend valida a promoção e calcula o desconto antes de gravar o pedido.
 
 
-## Atualizações de pedidos e pagamentos (dez/2026)
-
-Para habilitar a etapa final de retirada, execute também `database/migrations/008_order_pickup_status.sql` no PostgreSQL já atualizado. A migration amplia as restrições de status de preparo e histórico para aceitar `retirado`.
+## Pedidos e pagamentos
 
 O backend inicia uma rotina automática a cada minuto para cancelar pedidos não pagos após 10 minutos (Pix) ou 30 minutos (cartão), devolver o estoque e tentar cancelar a cobrança no Asaas. Configure `ASAAS_API_KEY`, `ASAAS_BASE_URL` e `ASAAS_WEBHOOK_TOKEN` no `.env` da raiz. O webhook precisa estar publicado em uma URL HTTPS acessível pelo Asaas para confirmar pagamentos automaticamente.
 
 A fila da empresa exibe somente pedidos com pagamento aprovado. O fluxo de preparo agora permite `recebido` → `em_preparo` → `pronto` → `retirado`. A recusa está disponível em `POST /api/empresa/pedidos/:id/recusar`; quando a cobrança é do Asaas, o backend solicita o estorno.
+
+Após instalar a migration `009_asaas_charge_attempt.sql`, o backend pode conciliar uma tentativa de cobrança cujo resultado ficou incerto e reaproveitar o ID já emitido pelo Asaas. Pedidos ainda aguardando pagamento após um evento de vencimento ou cancelamento são encerrados na próxima execução da rotina de expiração, que devolve o estoque. Se o cancelamento remoto de uma cobrança falhar, ele fica registrado para nova tentativa.
+
+A migration `010_loyalty.sql` cria as tabelas usadas para registrar retiradas e conceder selos quando o estabelecimento tem um programa de fidelidade ativo.

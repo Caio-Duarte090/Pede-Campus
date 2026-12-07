@@ -10,6 +10,7 @@ const canceledEvents = new Set([
   'PAYMENT_REFUNDED',
   'PAYMENT_CHARGEBACK_REQUESTED',
 ]);
+class OrderRecoveryUnavailable extends Error {}
 
 function safeTokenEqual(expected, received) {
   if (typeof expected !== 'string' || typeof received !== 'string') return false;
@@ -58,6 +59,43 @@ async function refundLatePayment(paymentId) {
   }
 }
 
+async function requestLateRefund(orderId, paymentId) {
+  const client = await pool.connect();
+  let locked = false;
+  let releaseError;
+  try {
+    const { rows: [lock] } = await client.query('SELECT pg_try_advisory_lock(918275, $1) AS locked', [orderId]);
+    locked = lock.locked;
+    if (!locked) return false;
+
+    const { rows: [payment] } = await client.query(
+      'SELECT status_pagamento FROM PAGAMENTO WHERE asaas_payment_id = $1',
+      [paymentId],
+    );
+    if (!payment || ['estornado', 'estorno_pendente'].includes(payment.status_pagamento)) return false;
+
+    await refundLatePayment(paymentId);
+    await client.query(
+      `UPDATE PAGAMENTO SET status_pagamento = 'estorno_pendente', asaas_cancel_after = NULL
+        WHERE asaas_payment_id = $1 AND status_pagamento <> 'estornado'`,
+      [paymentId],
+    );
+    return true;
+  } catch (error) {
+    if (!locked) releaseError = error;
+    throw error;
+  } finally {
+    if (locked) {
+      try {
+        await client.query('SELECT pg_advisory_unlock(918275, $1)', [orderId]);
+      } catch (error) {
+        releaseError = error;
+      }
+    }
+    client.release(releaseError);
+  }
+}
+
 async function recoverPaidCanceledOrder(client, orderId, paymentId) {
   const order = await client.query(
     `SELECT id_pedido, status, status_preparo,
@@ -94,7 +132,7 @@ async function recoverPaidCanceledOrder(client, orderId, paymentId) {
     );
 
     if (!stock.rowCount) {
-      throw new Error(
+      throw new OrderRecoveryUnavailable(
         `Estoque insuficiente para recuperar o pedido ${orderId}, produto ${item.product_id}`,
       );
     }
@@ -159,13 +197,14 @@ router.post('/', async (request, response) => {
   }
 
   const event = request.body?.event;
-  const paymentId = request.body?.payment?.id;
+  const payment = request.body?.payment || {};
+  const paymentId = payment.id;
 
-  if (!event || !paymentId) {
+  if (typeof event !== 'string' || typeof paymentId !== 'string' || !paymentId) {
     return response.status(200).json({ received: true });
   }
 
-  let shouldRefundLatePayment = false;
+  let lateRefundOrderId;
   let recoveredOrder = false;
 
   try {
@@ -174,16 +213,61 @@ router.post('/', async (request, response) => {
     try {
       await client.query('BEGIN');
 
+      // A webhook can arrive after the POST timed out, before the caller could
+      // persist the provider id. Reconcile only a durable attempt and only when
+      // every provider-side identity/value attribute agrees with our order.
+      const externalReference = payment.externalReference;
+      const referenceMatch = typeof externalReference === 'string' && /^pedecampus-pedido-([1-9]\d{0,9})$/.exec(externalReference);
+      const referencedOrderId = referenceMatch ? Number(referenceMatch[1]) : 0;
+      if (referencedOrderId > 0 && referencedOrderId <= 2147483647 &&
+          payment.customer && payment.billingType && payment.value != null) {
+        const candidate = await client.query(
+          `SELECT p.id_pedido AS order_id, p.valor_total, c.asaas_customer_id,
+                  pg.forma_pagamento, pg.asaas_payment_id
+             FROM PEDIDO p
+             JOIN CLIENTE c ON c.id_cliente = p.FK_CLIENTE_id_cliente
+             JOIN PAGAMENTO pg ON pg.FK_PEDIDO_id_pedido = p.id_pedido
+            WHERE p.id_pedido = $1
+              AND pg.asaas_charge_attempted_at IS NOT NULL
+              AND pg.asaas_payment_id IS NULL
+            ORDER BY p.id_pedido
+            LIMIT 1
+            FOR UPDATE OF p`,
+          [referencedOrderId],
+        );
+        if (candidate.rowCount) {
+          const row = candidate.rows[0];
+          const expectedMethod = { pix: 'PIX', cartao: 'CREDIT_CARD' }[String(row.forma_pagamento).toLowerCase()];
+          const sameValue = Math.round(Number(row.valor_total) * 100) === Math.round(Number(payment.value) * 100);
+          if (externalReference === `pedecampus-pedido-${row.order_id}`
+            && row.asaas_customer_id === payment.customer
+            && expectedMethod === String(payment.billingType).toUpperCase()
+            && sameValue) {
+            await client.query('SELECT 1 FROM PAGAMENTO WHERE FK_PEDIDO_id_pedido = $1 FOR UPDATE', [row.order_id]);
+            await client.query('UPDATE PAGAMENTO SET asaas_payment_id = $1, invoice_url = $2 WHERE FK_PEDIDO_id_pedido = $3 AND asaas_payment_id IS NULL', [paymentId, payment.invoiceUrl || null, row.order_id]);
+          }
+        }
+      }
+
       const found = await client.query(
-        `SELECT pg.FK_PEDIDO_id_pedido AS order_id,
-                p.status AS order_status,
-                pg.status_pagamento AS payment_status
-           FROM PAGAMENTO pg
-           JOIN PEDIDO p ON p.id_pedido = pg.FK_PEDIDO_id_pedido
-          WHERE pg.asaas_payment_id = $1
-          FOR UPDATE OF pg, p`,
+        `SELECT p.id_pedido AS order_id, p.status AS order_status
+           FROM PEDIDO p
+          WHERE EXISTS (SELECT 1 FROM PAGAMENTO pg
+                         WHERE pg.FK_PEDIDO_id_pedido = p.id_pedido
+                           AND pg.asaas_payment_id = $1)
+          FOR UPDATE`,
         [paymentId],
       );
+      if (found.rowCount) {
+        const paymentRow = await client.query(
+          `SELECT status_pagamento AS payment_status
+             FROM PAGAMENTO
+            WHERE FK_PEDIDO_id_pedido = $1
+            FOR UPDATE`,
+          [found.rows[0].order_id],
+        );
+        found.rows[0].payment_status = paymentRow.rows[0]?.payment_status;
+      }
 
       if (found.rowCount) {
         const {
@@ -194,15 +278,18 @@ router.post('/', async (request, response) => {
 
         if (paidEvents.has(event)) {
           if (orderStatus === 'cancelado') {
-            if (isRecoverableOrder(orderId)) {
-              recoveredOrder = await recoverPaidCanceledOrder(
-                client,
-                orderId,
-                paymentId,
-              );
-            } else {
-              shouldRefundLatePayment = true;
+            const alreadyRefunding = ['estornado', 'estorno_pendente'].includes(paymentStatus);
+            if (!alreadyRefunding && isRecoverableOrder(orderId)) {
+              await client.query('SAVEPOINT recover_order');
+              try {
+                recoveredOrder = await recoverPaidCanceledOrder(client, orderId, paymentId);
+              } catch (error) {
+                if (!(error instanceof OrderRecoveryUnavailable)) throw error;
+                await client.query('ROLLBACK TO SAVEPOINT recover_order');
+              }
+              await client.query('RELEASE SAVEPOINT recover_order');
             }
+            if (!alreadyRefunding && !recoveredOrder) lateRefundOrderId = orderId;
           } else if (paymentStatus !== 'aprovado') {
             await client.query(
               `UPDATE PAGAMENTO
@@ -233,12 +320,19 @@ router.post('/', async (request, response) => {
               [orderId],
             );
           }
+        } else if (event === 'PAYMENT_REFUNDED' && orderStatus === 'cancelado') {
+          await client.query(
+            `UPDATE PAGAMENTO
+                SET status_pagamento = 'estornado', asaas_cancel_after = NULL
+              WHERE asaas_payment_id = $1`,
+            [paymentId],
+          );
         } else if (canceledEvents.has(event)) {
           await client.query(
             `UPDATE PAGAMENTO
-                SET status_pagamento = 'cancelado'
+                SET status_pagamento = 'cancelado', asaas_cancel_after = NULL
               WHERE asaas_payment_id = $1
-                AND status_pagamento <> 'aprovado'`,
+                AND status_pagamento NOT IN ('aprovado', 'estornado', 'estorno_pendente')`,
             [paymentId],
           );
         } else if (event === 'PAYMENT_OVERDUE') {
@@ -246,7 +340,7 @@ router.post('/', async (request, response) => {
             `UPDATE PAGAMENTO
                 SET status_pagamento = 'vencido'
               WHERE asaas_payment_id = $1
-                AND status_pagamento <> 'aprovado'`,
+                AND status_pagamento NOT IN ('aprovado', 'estornado', 'estorno_pendente', 'cancelado')`,
             [paymentId],
           );
         }
@@ -260,13 +354,11 @@ router.post('/', async (request, response) => {
       client.release();
     }
 
-    if (shouldRefundLatePayment) {
-      await refundLatePayment(paymentId);
-    }
+    const refunded = lateRefundOrderId ? await requestLateRefund(lateRefundOrderId, paymentId) : false;
 
     return response.status(200).json({
       received: true,
-      refunded: shouldRefundLatePayment,
+      refunded,
       recovered: recoveredOrder,
     });
   } catch (error) {

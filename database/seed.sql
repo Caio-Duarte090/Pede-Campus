@@ -182,7 +182,9 @@ VALUES
      TIMESTAMP '2026-04-11 12:31:00', 3),
 
     (4, 'PIX', 10.00, 'estornado',
-     TIMESTAMP '2026-04-12 08:21:00', 5);
+     TIMESTAMP '2026-04-12 08:21:00', 5),
+
+    (5, 'PIX', 12.50, 'pendente', NULL, 4);
 
 
 -- =====================================================
@@ -269,8 +271,14 @@ VALUES
 
 
 -- =====================================================
--- 12. ATUALIZACAO DAS SEQUENCIAS SERIAL
+-- 12. ATUALIZACAO DAS SEQUENCIAS
 -- =====================================================
+
+SELECT setval(pg_get_serial_sequence('cliente', 'id_cliente'), MAX(id_cliente)) FROM CLIENTE;
+SELECT setval(pg_get_serial_sequence('estabelecimento', 'id_empresa'), MAX(id_empresa)) FROM ESTABELECIMENTO;
+SELECT setval(pg_get_serial_sequence('promocao', 'id_promocao'), MAX(id_promocao)) FROM PROMOCAO;
+SELECT setval(pg_get_serial_sequence('produto', 'id_produto'), MAX(id_produto)) FROM PRODUTO;
+SELECT setval(pg_get_serial_sequence('estoque', 'id_movimento'), MAX(id_movimento)) FROM ESTOQUE;
 
 SELECT setval(
     pg_get_serial_sequence('pedido', 'id_pedido'),
