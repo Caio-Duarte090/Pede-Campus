@@ -3,7 +3,6 @@ import { Router } from 'express';
 import {
   cancelOrder,
   createOrder,
-  getCustomerOrderSummary,
   getOrder,
   normalizeOrderInput,
   OrderError,
@@ -19,31 +18,6 @@ function authenticatedCustomerId(request) {
     ? id
     : null;
 }
-
-// Consultar o resumo dos pedidos do cliente autenticado.
-router.get('/resumo', async (request, response) => {
-  const customerId = authenticatedCustomerId(request);
-
-  if (!customerId) {
-    return response.status(401).json({
-      error: 'Authentication required',
-    });
-  }
-
-  try {
-    const summary = await getCustomerOrderSummary({
-      customerId,
-    });
-
-    return response.status(200).json(summary);
-  } catch (error) {
-    console.error('Customer order summary failed:', error);
-
-    return response.status(500).json({
-      error: 'Unable to retrieve order summary',
-    });
-  }
-});
 
 // Consultar um pedido específico.
 router.get('/:id', async (request, response) => {
@@ -78,7 +52,7 @@ router.get('/:id', async (request, response) => {
       });
     }
 
-    console.error('Order retrieval failed:', error);
+    console.error('Order retrieval failed');
 
     return response.status(500).json({
       error: 'Unable to retrieve order',
@@ -114,7 +88,7 @@ router.post('/', async (request, response) => {
       });
     }
 
-    console.error('Order creation failed:', error);
+    console.error('Order creation failed');
 
     return response.status(500).json({
       error: 'Unable to create order',
@@ -155,7 +129,7 @@ router.post('/:id/cancelamento', async (request, response) => {
       });
     }
 
-    console.error('Order cancellation failed:', error);
+    console.error('Order cancellation failed');
 
     return response.status(500).json({
       error: 'Unable to cancel order',

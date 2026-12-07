@@ -1,5 +1,5 @@
 
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { pool } from '../db/pool.js';
 
 const MAX_INT = 2147483647;
@@ -93,35 +93,6 @@ async function loadItems(client, orderId) {
       lineTotalCents: unitPriceCents * item.quantity,
     };
   });
-}
-
-// Consulta os totais de pedidos do cliente autenticado.
-export async function getCustomerOrderSummary({ customerId }) {
-  const result = await pool.query(
-    `SELECT
-       COUNT(*) FILTER (
-         WHERE LOWER(TRIM(COALESCE(p.status_preparo, '')))
-           NOT IN ('retirado', 'retirada', 'cancelado', 'cancelada')
-           AND LOWER(TRIM(COALESCE(p.status, '')))
-           NOT IN ('retirado', 'retirada', 'cancelado', 'cancelada')
-       )::integer AS "inProgress",
-
-       COUNT(*) FILTER (
-         WHERE LOWER(TRIM(COALESCE(p.status_preparo, '')))
-           IN ('retirado', 'retirada')
-           OR LOWER(TRIM(COALESCE(p.status, '')))
-           IN ('retirado', 'retirada')
-       )::integer AS "retired"
-
-     FROM PEDIDO p
-     WHERE p.FK_CLIENTE_id_cliente = $1`,
-    [customerId],
-  );
-
-  return result.rows[0] || {
-    inProgress: 0,
-    retired: 0,
-  };
 }
 
 // Criação de pedido.
@@ -255,38 +226,18 @@ export async function createOrder({
     }
 
     let discountCents = 0n;
-
     if (promotionId !== null) {
-      const promotion = await client.query(
-        `SELECT percentual_desconto AS discount
-         FROM PROMOCAO
-         WHERE id_promocao = $1
-           AND FK_ESTABELECIMENTO_id_empresa = $2
-           AND ativo = TRUE
-           AND CURRENT_DATE BETWEEN data_inicio AND data_fim
-         FOR UPDATE`,
-        [promotionId, companyId],
-      );
-
-      if (!promotion.rowCount) {
-        throw new OrderError(409, 'Promotion is no longer available');
-      }
-
-      const discountBasis = BigInt(
-        Math.round(Number(promotion.rows[0].discount) * 100),
-      );
-
+      const promotion = await client.query(`SELECT percentual_desconto AS discount FROM PROMOCAO WHERE id_promocao=$1 AND FK_ESTABELECIMENTO_id_empresa=$2 AND ativo=TRUE AND CURRENT_DATE BETWEEN data_inicio AND data_fim FOR UPDATE`, [promotionId, companyId]);
+      if (!promotion.rowCount) throw new OrderError(409, 'Promotion is no longer available');
+      const discountBasis = BigInt(Math.round(Number(promotion.rows[0].discount) * 100));
       discountCents = (total * discountBasis + 5000n) / 10000n;
-
-      if (discountCents > total) {
-        discountCents = total;
-      }
+      if (discountCents > total) discountCents = total;
     }
-
     const subtotalCents = total;
     total -= discountCents;
 
-    // O código será definido depois que o banco gerar o ID do pedido.
+    const pickupCode = `RET-${randomBytes(6).toString('hex').toUpperCase()}`;
+
     const inserted = await client.query(
       `INSERT INTO PEDIDO (
           valor_total,
@@ -304,21 +255,22 @@ export async function createOrder({
        )
        VALUES (
           $1::numeric / 100,
-          NULL,
+          $2,
           CURRENT_TIMESTAMP,
           'aguardando_pagamento',
-          $2,
           $3,
           $4,
           $5,
           $6,
           $7,
           $8,
+          $9,
           'recebido'
        )
        RETURNING id_pedido`,
       [
         total.toString(),
+        pickupCode,
         customerId,
         companyId,
         promotionId,
@@ -330,16 +282,6 @@ export async function createOrder({
     );
 
     const orderId = inserted.rows[0].id_pedido;
-
-    // Gera o código curto usando o ID real do pedido.
-    const pickupCode = `A-${String(orderId).padStart(3, '0')}`;
-
-    await client.query(
-      `UPDATE PEDIDO
-          SET codigo_retirada = $2
-        WHERE id_pedido = $1`,
-      [orderId, pickupCode],
-    );
 
     for (const item of pricedItems) {
       const stockUpdate = await client.query(
@@ -389,6 +331,22 @@ export async function createOrder({
        )
        VALUES ($1, 'recebido', 'cliente', $2)`,
       [orderId, customerId],
+    );
+
+    await client.query(
+      `INSERT INTO NOTIFICACAO_EMPRESA (
+          FK_ESTABELECIMENTO_id_empresa,
+          FK_PEDIDO_id_pedido,
+          tipo,
+          mensagem
+       )
+       VALUES (
+          $1,
+          $2,
+          'pedido_recebido',
+          'Novo pedido recebido e aguardando preparo'
+       )`,
+      [companyId, orderId],
     );
 
     await client.query(

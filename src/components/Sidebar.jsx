@@ -1,12 +1,15 @@
-import BrandLogo from './BrandLogo.jsx'
 
-function Sidebar({ className = "" }) {
+function Sidebar() {
     return (
-        <aside className={`sidebar ${className}`}>
+        <aside className="sidebar">
 
             {/* LOGO OFICIAL */}
-            <div className="logo logo--brand">
-                <BrandLogo />
+            <div className="logo">
+                <img
+                    src="/logo-pedecampus.png"
+                    alt="PedeCampus"
+                    className="logo-image"
+                />
             </div>
 
             {/* MENU LATERAL */}

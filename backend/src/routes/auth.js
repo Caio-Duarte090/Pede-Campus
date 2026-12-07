@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool.js';
@@ -171,98 +171,6 @@ router.post('/login', async (request, response) => {
   }
 });
 
-
-// Perfil do cliente autenticado
-router.get('/cliente/perfil', async (request, response) => {
-  const customerId = request.auth?.customerId;
-
-  if (!Number.isInteger(customerId)) {
-    return response.status(401).json({ erro: 'Faça login como cliente.' });
-  }
-
-  try {
-    const { rows } = await pool.query(`
-      SELECT
-        id_cliente,
-        nome,
-        email,
-        telefone,
-        FK_CAMPUS_id_campus AS fk_campus_id_campus
-      FROM CLIENTE
-      WHERE id_cliente = $1
-      LIMIT 1
-    `, [customerId]);
-
-    if (!rows.length) {
-      return response.status(404).json({ erro: 'Cliente não encontrado.' });
-    }
-
-    response.json({ cliente: rows[0] });
-  } catch (error) {
-    console.error('Customer profile loading failed:', error);
-    response.status(500).json({ erro: 'Não foi possível carregar o perfil.' });
-  }
-});
-
-// Atualização do perfil do cliente autenticado
-router.patch('/cliente/perfil', async (request, response) => {
-  const customerId = request.auth?.customerId;
-  const { nome, email, telefone } = request.body ?? {};
-
-  if (!Number.isInteger(customerId)) {
-    return response.status(401).json({ erro: 'Faça login como cliente.' });
-  }
-
-  const nomeNormalizado = typeof nome === 'string' ? nome.trim() : '';
-  const emailNormalizado = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  const telefoneNormalizado = typeof telefone === 'string' ? telefone.trim() : '';
-
-  if (
-    !nomeNormalizado || nomeNormalizado.length > 100 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNormalizado) ||
-    emailNormalizado.length > 150 ||
-    !telefoneNormalizado || telefoneNormalizado.length > 20
-  ) {
-    return response.status(400).json({ erro: 'Confira nome, e-mail e telefone.' });
-  }
-
-  try {
-    const existente = await pool.query(`
-      SELECT id_cliente
-      FROM CLIENTE
-      WHERE LOWER(email) = $1 AND id_cliente <> $2
-      LIMIT 1
-    `, [emailNormalizado, customerId]);
-
-    if (existente.rows.length) {
-      return response.status(409).json({ erro: 'Este e-mail já está sendo usado.' });
-    }
-
-    const { rows } = await pool.query(`
-      UPDATE CLIENTE
-      SET nome = $1, email = $2, telefone = $3
-      WHERE id_cliente = $4
-      RETURNING
-        id_cliente,
-        nome,
-        email,
-        telefone,
-        FK_CAMPUS_id_campus AS fk_campus_id_campus
-    `, [nomeNormalizado, emailNormalizado, telefoneNormalizado, customerId]);
-
-    if (!rows.length) {
-      return response.status(404).json({ erro: 'Cliente não encontrado.' });
-    }
-
-    response.json({
-      mensagem: 'Perfil atualizado com sucesso!',
-      cliente: rows[0],
-    });
-  } catch (error) {
-    console.error('Customer profile update failed:', error);
-    response.status(500).json({ erro: 'Não foi possível atualizar o perfil.' });
-  }
-});
 // Cadastro de empresa
 router.post('/empresas', async (request, response) => {
   const {

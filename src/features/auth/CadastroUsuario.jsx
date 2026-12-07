@@ -1,9 +1,8 @@
-import BrandLogo from '../../components/BrandLogo.jsx'
 
 import { useState } from 'react'
 import './Login.css'
 
-const API_URL = 'http://localhost:3001/api'
+const API_URL = '/api'
 
 export function CadastroUsuario() {
   const [nome, setNome] = useState('')
@@ -64,7 +63,10 @@ export function CadastroUsuario() {
   return (
     <div className="auth-login">
       <aside className="banner-lateral">
-        <div className="logo logo--brand"><BrandLogo /></div>
+        <div className="logo">
+          <span className="logo-icone">P</span>
+          <span className="logo-texto">PedeCampus</span>
+        </div>
 
         <div className="banner-conteudo">
           <span className="badge-destaque">SEM FILA, SEM ATRASO</span>

@@ -4,8 +4,7 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', tim
 const STATUS_LABELS = {
   recebido: 'Recebido',
   em_preparo: 'Em preparo',
-  pronto: 'Pronto para retirada',
-  retirado: 'Retirado',
+  pronto: 'Pronto',
   aguardando_pagamento: 'Aguardando pagamento',
   cancelado: 'Cancelado',
 }
@@ -84,7 +83,6 @@ export function getNotificationDate(notification) {
 export function getNextPreparationStatus(status) {
   if (status === 'recebido') return 'em_preparo'
   if (status === 'em_preparo') return 'pronto'
-  if (status === 'pronto') return 'retirado'
   return null
 }
 

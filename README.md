@@ -129,12 +129,3 @@ psql -U SEU_USUARIO -d SEU_BANCO -f database/migrations/006_promotions_stock_exp
 ```
 
 Depois, inicie backend e frontend normalmente. A conta da empresa só consegue gerenciar produtos, estoque e promoções da própria loja. No checkout, o cliente verá apenas promoções ativas e dentro do período de validade da loja selecionada; o backend valida novamente a promoção e calcula o desconto antes de gravar o pedido.
-
-
-## Atualizações de pedidos e pagamentos (dez/2026)
-
-Para habilitar a etapa final de retirada, execute também `database/migrations/008_order_pickup_status.sql` no PostgreSQL já atualizado. A migration amplia as restrições de status de preparo e histórico para aceitar `retirado`.
-
-O backend inicia uma rotina automática a cada minuto para cancelar pedidos não pagos após 10 minutos (Pix) ou 30 minutos (cartão), devolver o estoque e tentar cancelar a cobrança no Asaas. Configure `ASAAS_API_KEY`, `ASAAS_BASE_URL` e `ASAAS_WEBHOOK_TOKEN` no `.env` da raiz. O webhook precisa estar publicado em uma URL HTTPS acessível pelo Asaas para confirmar pagamentos automaticamente.
-
-A fila da empresa exibe somente pedidos com pagamento aprovado. O fluxo de preparo agora permite `recebido` → `em_preparo` → `pronto` → `retirado`. A recusa está disponível em `POST /api/empresa/pedidos/:id/recusar`; quando a cobrança é do Asaas, o backend solicita o estorno.

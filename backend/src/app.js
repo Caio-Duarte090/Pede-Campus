@@ -11,22 +11,15 @@ import paymentsRouter from './routes/payments.js';
 import asaasWebhookRouter from './routes/asaasWebhook.js';
 import { authenticate } from './middleware/authenticate.js';
 import cors from 'cors';
-import loyaltyRouter from './routes/loyalty.js';
 
 const app = express();
 
 app.disable('x-powered-by');
 app.use(cors({
-  origin: [
-    'http://localhost:5173',
-    'http://localhost:5175',
-    'http://127.0.0.1:5175'
-  ],
-  credentials: true
+  origin: 'http://localhost:5173'
 }));
 app.use(express.json({ limit: '16kb' }));
 app.use(authenticate);
-app.use('/api/fidelidade', loyaltyRouter);
 app.use('/api', authRouter);
 app.use('/api/pagamentos', paymentsRouter);
 app.use('/api/webhooks/asaas', asaasWebhookRouter);

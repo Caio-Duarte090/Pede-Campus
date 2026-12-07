@@ -68,7 +68,7 @@ CREATE TABLE PEDIDO (
     CONSTRAINT pedido_customer_idempotency_key_unique UNIQUE (FK_CLIENTE_id_cliente, idempotency_key),
     CONSTRAINT pedido_idempotency_pair_check CHECK ((idempotency_key IS NULL) = (payload_hash IS NULL)),
     CONSTRAINT pedido_pickup_code_unique UNIQUE (codigo_retirada),
-    CONSTRAINT pedido_status_preparo_check CHECK (status_preparo IN ('recebido', 'em_preparo', 'pronto', 'retirado', 'cancelado'))
+    CONSTRAINT pedido_status_preparo_check CHECK (status_preparo IN ('recebido', 'em_preparo', 'pronto', 'cancelado'))
 );
 
 CREATE TABLE PEDIDO_STATUS_HISTORICO (
@@ -82,7 +82,7 @@ CREATE TABLE PEDIDO_STATUS_HISTORICO (
     FOREIGN KEY (FK_PEDIDO_id_pedido)
         REFERENCES PEDIDO(id_pedido),
 
-    CONSTRAINT pedido_status_historico_status_check CHECK (status_preparo IN ('recebido', 'em_preparo', 'pronto', 'retirado', 'cancelado')),
+    CONSTRAINT pedido_status_historico_status_check CHECK (status_preparo IN ('recebido', 'em_preparo', 'pronto', 'cancelado')),
     CONSTRAINT pedido_status_historico_actor_check CHECK (ator_tipo IN ('cliente', 'empresa', 'sistema'))
 );
 

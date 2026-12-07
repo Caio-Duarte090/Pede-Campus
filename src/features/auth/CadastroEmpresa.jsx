@@ -1,10 +1,9 @@
-import BrandLogo from '../../components/BrandLogo.jsx'
 
 import { useState } from 'react';
 import './Login.css';
 import './CadastroEmpresa.css';
 
-const API_URL = 'http://localhost:3001/api';
+const API_URL = '/api';
 
 export function CadastroEmpresa() {
   const [nomeEstabelecimento, setNomeEstabelecimento] = useState('');
@@ -103,7 +102,10 @@ export function CadastroEmpresa() {
   return (
     <div className="login-container">
       <aside className="banner-lateral banner-empresa">
-        <div className="logo logo--brand"><BrandLogo /></div>
+        <div className="logo">
+          <span className="logo-icone">P</span>
+          <span className="logo-texto">PedeCampus</span>
+        </div>
 
         <div className="banner-conteudo">
           <span className="texto-dourado">PARA ESTABELECIMENTOS</span>

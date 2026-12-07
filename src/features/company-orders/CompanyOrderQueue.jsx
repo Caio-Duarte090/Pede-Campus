@@ -217,7 +217,7 @@ function CompanyOrderQueue() {
                   <footer className="company-orders__card-footer">
                     <span>Total <strong>{getOrderTotal(order)}</strong></span>
                     {nextStatus && <button type="button" className="company-orders__action" disabled={pendingAction === actionKey || Boolean(pendingAction)} onClick={() => advanceOrder(order)}>
-                      {pendingAction === actionKey ? 'Salvando…' : nextStatus === 'em_preparo' ? 'Iniciar preparo' : nextStatus === 'pronto' ? 'Marcar como pronto' : 'Confirmar retirada'}
+                      {pendingAction === actionKey ? 'Salvando…' : nextStatus === 'em_preparo' ? 'Iniciar preparo' : 'Marcar como pronto'}
                     </button>}
                   </footer>
                 </article>

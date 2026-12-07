@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import './App.css'
 
@@ -13,25 +13,8 @@ import { useCart } from './features/cart/useCart.js'
 
 import CheckoutPage from './features/checkout/CheckoutPage.jsx'
 import Establishments from './features/establishments/Establishments.jsx'
-import { WireframeLayout } from './features/establishments/Wireframe.jsx'
-
-import {
-  CustomerDashboard,
-  CustomerOrders,
-  CustomerRewards,
-  CustomerProfile,
-  CustomerNotifications,
-} from './features/customer/CustomerPages.jsx'
-
-import {
-  CompanyDashboard,
-  CompanyProducts,
-  CompanyInventory,
-  CompanyPromotions,
-  CompanyProfile,
-  CompanyOrdersPage,
-  CompanyLoyalty,
-} from './features/company-workspace/CompanyWorkspace.jsx'
+import { CustomerDashboard, CustomerOrders, CustomerRewards, CustomerProfile, CustomerNotifications } from './features/customer/CustomerPages.jsx'
+import { CompanyDashboard, CompanyProducts, CompanyInventory, CompanyPromotions, CompanyProfile, CompanyOrdersPage } from './features/company-workspace/CompanyWorkspace.jsx'
 
 import Login from './features/auth/Login.jsx'
 import CadastroUsuario from './features/auth/CadastroUsuario.jsx'
@@ -53,7 +36,6 @@ function navigate(path) {
 
 function AppContent() {
   const route = useSyncExternalStore(subscribeToRoute, getRoute)
-  const [query, setQuery] = useState('')
 
   const {
     items,
@@ -63,10 +45,9 @@ function AppContent() {
     unitCount,
     incrementItem,
     decrementItem,
-    selectedPromotion,
-    setSelectedPromotion,
   } = useCart()
 
+  // Estado global do campus selecionado
   const [campusSelecionado, setCampusSelecionado] = useState({
     id: 1,
     nome: 'Campus Central',
@@ -77,67 +58,22 @@ function AppContent() {
   const isLogin = route === '/login' || route === '/login-empresa'
   const isForgotPassword = route === '/esqueci-senha'
   const isCustomerRegistration = route === '/cadastro'
-  const isCompanyRegistration = route === '/cadastro-empresa'
   const isCompany = route === '/empresa' || route.startsWith('/empresa/')
+  const tipoConta = sessionStorage.getItem('pedeCampusTipo')
+  const isAuthorizedCompany = isCompany && tipoConta === 'empresa'
+  const isCompanyRegistration = route === '/cadastro-empresa'
   const isTracking = route === '/acompanhar-pedido'
 
-  const tipoConta = sessionStorage.getItem('pedeCampusTipo')
-  const token = sessionStorage.getItem('pedeCampusToken')
-
-  const hasCustomerSession =
-    tipoConta === 'cliente' && Boolean(token)
-
-  const isAuthorizedCompany =
-    isCompany &&
-    tipoConta === 'empresa' &&
-    Boolean(token)
-
   const companyId = /^\/estabelecimentos\/([0-9]+)$/.exec(route)?.[1]
-
-  const customerRoutes = [
-    '/painel',
-    '/pedidos',
-    '/selos',
-    '/perfil',
-    '/notificacoes',
-  ]
-
-  const protectedCustomerRoutes = [
-    '/painel',
-    '/pedidos',
-    '/selos',
-    '/perfil',
-    '/notificacoes',
-  ]
-
-  const isProtectedCustomerRoute =
-    protectedCustomerRoutes.includes(route)
-
-  const isCustomer =
-    route === '/' ||
-    Boolean(companyId) ||
-    customerRoutes.includes(route)
+  const customerRoutes = ['/painel', '/pedidos', '/selos', '/perfil', '/notificacoes']
+  const isCustomer = route === '/' || Boolean(companyId) || customerRoutes.includes(route)
 
   useEffect(() => {
     window.scrollTo(0, 0)
-
-    // Visitantes não podem acessar páginas pessoais.
-    if (isProtectedCustomerRoute && !hasCustomerSession) {
-      navigate('/login')
-      return
+    if (isCompany && tipoConta !== 'empresa') {
+      window.location.hash = tipoConta === 'cliente' ? '/' : '/login'
     }
-
-    // Clientes não podem acessar a área da empresa.
-    if (isCompany && !isAuthorizedCompany) {
-      navigate(hasCustomerSession ? '/' : '/login')
-    }
-  }, [
-    route,
-    isProtectedCustomerRoute,
-    hasCustomerSession,
-    isCompany,
-    isAuthorizedCompany,
-  ])
+  }, [route, isCompany, tipoConta])
 
   function goToPayment() {
     closeCart()
@@ -198,105 +134,62 @@ function AppContent() {
         />
       )}
 
-      {/* Páginas exclusivas do cliente autenticado */}
-      {hasCustomerSession && route === '/painel' && (
-        <CustomerDashboard />
-      )}
-
-      {hasCustomerSession && route === '/pedidos' && (
-        <CustomerOrders />
-      )}
-
-      {hasCustomerSession && route === '/selos' && (
-        <CustomerRewards />
-      )}
-
-      {hasCustomerSession && route === '/perfil' && (
-        <CustomerProfile />
-      )}
-
-      {hasCustomerSession && route === '/notificacoes' && (
-        <CustomerNotifications />
-      )}
+      {route === '/painel' && <CustomerDashboard />}
+      {route === '/pedidos' && <CustomerOrders />}
+      {route === '/selos' && <CustomerRewards />}
+      {route === '/perfil' && <CustomerProfile />}
+      {route === '/notificacoes' && <CustomerNotifications />}
 
       {isTracking && (
-        <WireframeLayout
-          query={query}
-          setQuery={setQuery}
-          count={unitCount}
-          openCart={openCart}
-          campusSelecionado={campusSelecionado}
-          setCampusSelecionado={setCampusSelecionado}
-        >
+        <>
+          <Sidebar />
+
           <div className="orders-page">
+            <Header
+              quantidadeCarrinho={unitCount}
+              campusSelecionado={campusSelecionado}
+              setCampusSelecionado={setCampusSelecionado}
+            />
+
             <OrderTracking />
           </div>
-        </WireframeLayout>
+        </>
       )}
 
-      {!isCustomer &&
-        !isTracking &&
-        (!isCompany || isAuthorizedCompany) && (
-          <div className="app-main">
-            {isCheckout && (
-              <CheckoutPage onBack={returnFromPayment} />
+      {!isCustomer && !isTracking && (!isCompany || isAuthorizedCompany) && (
+        <div className="app-main">
+          {isCheckout && (
+            <CheckoutPage onBack={returnFromPayment} />
+          )}
+
+          {isLogin && <Login tipoInicial={route === '/login-empresa' ? 'empresa' : 'cliente'} />}
+
+          {isForgotPassword && <EsqueciSenha />}
+
+          {isCustomerRegistration && <CadastroUsuario />}
+
+          {isCompanyRegistration && <CadastroEmpresa />}
+
+          {isAuthorizedCompany && route === '/empresa' && <CompanyDashboard />}
+          {isAuthorizedCompany && route === '/empresa/pedidos' && <CompanyOrdersPage />}
+          {isAuthorizedCompany && route === '/empresa/produtos' && <CompanyProducts />}
+          {isAuthorizedCompany && route === '/empresa/estoque' && <CompanyInventory />}
+          {isAuthorizedCompany && route === '/empresa/promocoes' && <CompanyPromotions />}
+          {isAuthorizedCompany && route === '/empresa/perfil' && <CompanyProfile />}
+
+          {!isCheckout &&
+            !isCompany &&
+            !isLogin &&
+            !isForgotPassword &&
+            !isCustomerRegistration &&
+            !isCompanyRegistration && (
+              <section className="establishments">
+                <h1>Página não encontrada</h1>
+                <a href="#/">Voltar para empresas</a>
+              </section>
             )}
-
-            {isLogin && (
-              <Login
-                tipoInicial={
-                  route === '/login-empresa' ? 'empresa' : 'cliente'
-                }
-              />
-            )}
-
-            {isForgotPassword && <EsqueciSenha />}
-
-            {isCustomerRegistration && <CadastroUsuario />}
-
-            {isCompanyRegistration && <CadastroEmpresa />}
-
-            {isAuthorizedCompany && route === '/empresa' && (
-              <CompanyDashboard />
-            )}
-
-            {isAuthorizedCompany && route === '/empresa/pedidos' && (
-              <CompanyOrdersPage />
-            )}
-
-            {isAuthorizedCompany && route === '/empresa/produtos' && (
-              <CompanyProducts />
-            )}
-
-            {isAuthorizedCompany && route === '/empresa/estoque' && (
-              <CompanyInventory />
-            )}
-
-            {isAuthorizedCompany && route === '/empresa/promocoes' && (
-              <CompanyPromotions />
-            )}
-
-            {isAuthorizedCompany && route === '/empresa/perfil' && (
-              <CompanyProfile />
-            )}
-
-            {isAuthorizedCompany && route === '/empresa/fidelidade' && (
-              <CompanyLoyalty />
-            )}
-
-            {!isCheckout &&
-              !isCompany &&
-              !isLogin &&
-              !isForgotPassword &&
-              !isCustomerRegistration &&
-              !isCompanyRegistration && (
-                <section className="establishments">
-                  <h1>Página não encontrada</h1>
-                  <a href="#/">Voltar para empresas</a>
-                </section>
-              )}
-          </div>
-        )}
+        </div>
+      )}
 
       <CartSidebar
         isOpen={isOpen}
@@ -305,8 +198,6 @@ function AppContent() {
         onIncrement={incrementItem}
         onDecrement={decrementItem}
         onCheckout={goToPayment}
-        selectedPromotion={selectedPromotion}
-        setSelectedPromotion={setSelectedPromotion}
       />
     </div>
   )

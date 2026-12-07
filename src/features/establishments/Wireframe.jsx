@@ -48,26 +48,13 @@ function navegar(destino) {
   window.scrollTo(0, 0)
 }
 
-
 function Navigation({ mobile = false }) {
-  const hasCustomerSession =
-    sessionStorage.getItem('pedeCampusTipo') === 'cliente' &&
-    Boolean(sessionStorage.getItem('pedeCampusToken'))
-
   const items = [
-    ...(hasCustomerSession
-      ? [
-          ['panel', 'Meu painel', '/painel'],
-        ]
-      : []),
+    ['panel', 'Meu painel', '/painel'],
     ['home', 'Início', '/'],
-    ...(hasCustomerSession
-      ? [
-          ['receipt', 'Meus pedidos', '/pedidos'],
-          ['seal', 'Meus selos', '/selos'],
-          ['user', 'Meu perfil', '/perfil'],
-        ]
-      : []),
+    ['receipt', 'Meus pedidos', '/pedidos'],
+    ['seal', 'Meus selos', '/selos'],
+    ['user', 'Meu perfil', '/perfil'],
   ]
 
   const rotaAtual = window.location.hash.slice(1) || '/'
@@ -121,9 +108,6 @@ export function WireframeLayout({
   children,
 }) {
   const [menuCampusAberto, setMenuCampusAberto] = useState(false)
-  const hasCustomerSession =
-  sessionStorage.getItem('pedeCampusTipo') === 'cliente' &&
-  Boolean(sessionStorage.getItem('pedeCampusToken'))
 
   // Utiliza o campus compartilhado pelo App.jsx.
   const campusAtual = campusSelecionado || campi[0]
@@ -166,7 +150,7 @@ export function WireframeLayout({
           <button
             className="user-mini"
             type="button"
-            onClick={() => navegar(hasCustomerSession ? '/perfil' : '/login')}
+            onClick={() => navegar(sessionStorage.getItem('pedeCampusToken') ? '/perfil' : '/login')}
             aria-label="Abrir sua conta"
           >
             <span className="avatar">
@@ -182,7 +166,7 @@ export function WireframeLayout({
                   return 'Visitante'
                 }
               })()}</strong>
-              <small>{hasCustomerSession ? 'Cliente' : 'Acesse sua conta'}</small>
+              <small>{sessionStorage.getItem('pedeCampusToken') ? 'Cliente' : 'Acesse sua conta'}</small>
             </span>
 
             <Icon name="down" size={16} />
@@ -252,11 +236,11 @@ export function WireframeLayout({
               <button
                 className="login-action"
                 type="button"
-                onClick={() => navegar(hasCustomerSession ? '/perfil' : '/login')}
-                aria-label={hasCustomerSession ? 'Minha conta' : 'Entrar'}
+                onClick={() => navegar(sessionStorage.getItem('pedeCampusToken') ? '/perfil' : '/login')}
+                aria-label={sessionStorage.getItem('pedeCampusToken') ? 'Minha conta' : 'Entrar'}
               >
                 <Icon name="user" size={17} />
-                <span>{hasCustomerSession ? 'Minha conta' : 'Entrar'}</span>
+                <span>{sessionStorage.getItem('pedeCampusToken') ? 'Minha conta' : 'Entrar'}</span>
               </button>
 
               <a
@@ -268,18 +252,15 @@ export function WireframeLayout({
                 <span>Empresa</span>
               </a>
 
-              {sessionStorage.getItem('pedeCampusTipo') === 'cliente' &&
-              sessionStorage.getItem('pedeCampusToken') && (
-                <button
-                  className="icon-button"
-                  aria-label="Notificações"
-                  type="button"
-                  onClick={() => navegar('/notificacoes')}
-                >
-                  <Icon name="bell" size={21} />
-                  <i />
-                </button>
-              )}
+              <button
+                className="icon-button"
+                aria-label="Notificações"
+                type="button"
+                onClick={() => navegar('/notificacoes')}
+              >
+                <Icon name="bell" size={21} />
+                <i />
+              </button>
 
               <button
                 className="cart-button"
@@ -498,15 +479,8 @@ export function CampusFooter({ company, onBrowse }) {
 
         <nav aria-label="Links do rodapé">
           <a href="#/">Início</a>
-
-          {sessionStorage.getItem('pedeCampusTipo') === 'cliente' &&
-            sessionStorage.getItem('pedeCampusToken') && (
-              <>
-                <a href="#/pedidos">Meus pedidos</a>
-                <a href="#/perfil">Meu perfil</a>
-              </>
-            )}
-
+          <a href="#/pedidos">Meus pedidos</a>
+          <a href="#/perfil">Meu perfil</a>
           <a href="#/login-empresa">Área da empresa</a>
         </nav>
 
