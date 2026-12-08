@@ -30,6 +30,10 @@ function getRoute() {
   return window.location.hash.slice(1) || '/'
 }
 
+function getAccountType() {
+  return sessionStorage.getItem('pedeCampusTipo')
+}
+
 function navigate(path) {
   window.location.hash = path
 }
@@ -59,7 +63,7 @@ function AppContent() {
   const isForgotPassword = route === '/esqueci-senha'
   const isCustomerRegistration = route === '/cadastro'
   const isCompany = route === '/empresa' || route.startsWith('/empresa/')
-  const tipoConta = sessionStorage.getItem('pedeCampusTipo')
+  const tipoConta = useSyncExternalStore(subscribeToRoute, getAccountType)
   const isAuthorizedCompany = isCompany && tipoConta === 'empresa'
   const isCompanyRegistration = route === '/cadastro-empresa'
   const isTracking = route === '/acompanhar-pedido'
@@ -71,7 +75,7 @@ function AppContent() {
   useEffect(() => {
     window.scrollTo(0, 0)
     if (isCompany && tipoConta !== 'empresa') {
-      window.location.hash = tipoConta === 'cliente' ? '/' : '/login'
+      window.location.hash = tipoConta === 'cliente' ? '/' : '/login-empresa'
     }
   }, [route, isCompany, tipoConta])
 
@@ -162,7 +166,7 @@ function AppContent() {
             <CheckoutPage onBack={returnFromPayment} />
           )}
 
-          {isLogin && <Login tipoInicial={route === '/login-empresa' ? 'empresa' : 'cliente'} />}
+          {isLogin && <Login key={route} tipoInicial={route === '/login-empresa' ? 'empresa' : 'cliente'} />}
 
           {isForgotPassword && <EsqueciSenha />}
 

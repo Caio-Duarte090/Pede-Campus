@@ -88,7 +88,7 @@ export function CadastroEmpresa() {
 
       alert('Empresa cadastrada com sucesso! Agora você já pode entrar.');
 
-      window.location.hash = '/login';
+      window.location.hash = '/login-empresa';
     } catch (erro) {
       console.error('Erro ao cadastrar empresa:', erro);
       setMensagem(

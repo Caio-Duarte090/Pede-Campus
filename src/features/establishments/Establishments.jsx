@@ -196,7 +196,7 @@ export default function Establishments({
 
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('Todos')
-  const [showAll, setShowAll] = useState(false)
+  const [showAll, setShowAll] = useState(true)
 
   const listRef = useRef(null)
 
