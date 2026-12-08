@@ -1,7 +1,0 @@
-BEGIN;
-ALTER TABLE CLIENTE ADD COLUMN IF NOT EXISTS asaas_customer_id VARCHAR(80);
-CREATE UNIQUE INDEX IF NOT EXISTS cliente_asaas_customer_id_unique ON CLIENTE(asaas_customer_id) WHERE asaas_customer_id IS NOT NULL;
-ALTER TABLE PAGAMENTO ADD COLUMN IF NOT EXISTS asaas_payment_id VARCHAR(80);
-ALTER TABLE PAGAMENTO ADD COLUMN IF NOT EXISTS invoice_url TEXT;
-CREATE UNIQUE INDEX IF NOT EXISTS pagamento_asaas_payment_id_unique ON PAGAMENTO(asaas_payment_id) WHERE asaas_payment_id IS NOT NULL;
-COMMIT;
