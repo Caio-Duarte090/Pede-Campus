@@ -27,9 +27,10 @@ Crie um banco PostgreSQL chamado `pedecampus`.
 
 Execute, nesta ordem, os arquivos SQL:
 
-1. `database/schema.sql`
-2. As migrations de `database/migrations/`, em ordem numérica (`001` até `005`)
-3. `database/seed.sql` (se desejar carregar os dados de demonstração)
+1. Rode `database/schema.sql`, que já inclui as alterações de `001` e `002`.
+2. Para um ambiente de demonstração, rode `database/seed.sql`.
+3. Aplique as migrações `003` a `007` em ordem numérica.
+4. Para incluir a Cantina Ipê e seu cardápio de demonstração, rode `database/seed_cantina_ipe.sql`.
 
 ### 2. Configurar o backend
 
@@ -116,7 +117,12 @@ Depois de executar `database/seed.sql`, use estes dados na opção **Cliente** d
 - E-mail: `ana.souza@example.com`
 - Senha: `senha_demo_ana`
 
-A senha do seed está em texto simples apenas para facilitar o primeiro teste; após o login, a API a substitui por um hash. Para testar a área da empresa, cadastre um estabelecimento pela tela de cadastro de empresa.
+A senha do cliente de demonstração é armazenada inicialmente em texto simples. A API gera o hash após o primeiro login.
+
+Após executar `database/seed_cantina_ipe.sql` no banco de demonstração, selecione **Empresa** na tela de login e use:
+
+- E-mail: `empresa.demo@example.com`
+- Senha: `PedeCampusDemo#2026`
 
 ## Atualizações de promoções e estoque
 
