@@ -127,6 +127,7 @@ CREATE TABLE PRODUTO (
     nome VARCHAR(100),
     categoria VARCHAR(100),
     qtd_estoque INTEGER,
+    data_validade DATE,
     preco_base DECIMAL(10,2),
     FK_ESTABELECIMENTO_id_empresa INTEGER,
 
@@ -154,6 +155,7 @@ CREATE TABLE ESTOQUE (
     quantidade_atual INTEGER,
     data_atualizacao DATE,
     tipo_entrada_saida VARCHAR(50),
+    observacao VARCHAR(255),
     FK_PRODUTO_id_produto INTEGER,
 
     FOREIGN KEY (FK_PRODUTO_id_produto)

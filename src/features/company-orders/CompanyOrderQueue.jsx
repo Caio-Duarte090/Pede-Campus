@@ -254,7 +254,7 @@ function CompanyOrderQueue() {
           </>}
         </section>
       )}
-      <p className="company-orders__auth-note">O acesso depende da integração de autenticação da empresa.</p>
+      <p className="company-orders__auth-note">Seus pedidos e atualizações aparecem automaticamente neste painel.</p>
     </main>
   )
 }

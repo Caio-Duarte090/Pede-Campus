@@ -1,17 +1,35 @@
 import express from 'express';
 import healthRouter from './routes/health.js';
 import productsRouter from './routes/products.js';
+import establishmentsRouter from './routes/establishments.js';
 import ordersRouter from './routes/orders.js';
 import companyOrdersRouter from './routes/companyOrders.js';
+import authRouter from './routes/auth.js';
+import promotionsRouter from './routes/promotions.js';
+import companyProfileRouter from './routes/companyProfile.js';
+import paymentsRouter from './routes/payments.js';
+import asaasWebhookRouter from './routes/asaasWebhook.js';
+import { authenticate } from './middleware/authenticate.js';
+import cors from 'cors';
 
 const app = express();
 
 app.disable('x-powered-by');
+app.use(cors({
+  origin: 'http://localhost:5173'
+}));
 app.use(express.json({ limit: '16kb' }));
+app.use(authenticate);
+app.use('/api', authRouter);
+app.use('/api/pagamentos', paymentsRouter);
+app.use('/api/webhooks/asaas', asaasWebhookRouter);
 app.use('/api/health', healthRouter);
 app.use('/api/estabelecimentos/:empresaId/produtos', productsRouter);
+app.use('/api/estabelecimentos/:empresaId/promocoes', promotionsRouter);
+app.use('/api/estabelecimentos', establishmentsRouter);
 app.use('/api/pedidos', ordersRouter);
 app.use('/api/empresa', companyOrdersRouter);
+app.use('/api/empresa/perfil', companyProfileRouter);
 app.use((error, request, response, next) => {
   if (error?.type === 'entity.parse.failed' || error?.type === 'entity.too.large') {
     response.status(400).json({ error: 'Invalid request' });
