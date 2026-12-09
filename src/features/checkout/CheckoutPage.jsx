@@ -1,51 +1,189 @@
 import { useEffect, useRef, useState } from 'react'
+import BrandLogo from '../../components/BrandLogo.jsx'
+import Login from '../auth/Login.jsx'
 import { useCart } from '../cart/useCart.js'
-import { cancelOrder, createAsaasPayment, createOrder, getOrder } from './checkoutApi.js'
+import { cancelOrder, createAsaasPayment, createMercadoPagoPayment, createOrder, getAsaasPayment, getOrder, getPaymentConfig, syncMercadoPagoPayment } from './checkoutApi.js'
 import { formatBRL, makeOrderPayload, orderErrorMessage, reviewCart } from './checkoutModel.js'
 import CheckoutSummary from './CheckoutSummary.jsx'
 import './checkout.css'
+
+function hasCustomerSession() {
+  return sessionStorage.getItem('pedeCampusTipo') === 'cliente' && Boolean(sessionStorage.getItem('pedeCampusToken'))
+}
 
 function isCanceledOrder(order) {
   return ['canceled', 'cancelled', 'cancelado'].includes(String(order?.status || '').toLowerCase())
 }
 
-function CheckoutPage({ onBack }) {
+function getPaymentReturn() {
+  const params = new URLSearchParams(window.location.search)
+  const marketplaceOrder = params.get('mp_order')
+  const orderId = marketplaceOrder
+  if (!/^[1-9]\d{0,9}$/.test(orderId || '')) return null
+  const paymentId = marketplaceOrder && (params.get('payment_id') || params.get('collection_id'))
+  return {
+    orderId,
+    paymentId: /^[1-9]\d{0,29}$/.test(paymentId || '') ? paymentId : null,
+  }
+}
+
+function CheckoutPage({ onBack, resumeAsaasOrder }) {
   const { items, clearCart } = useCart()
   const cart = reviewCart(items)
   const [storeId] = useState(cart.companyId)
   const [order, setOrder] = useState(null)
   const [paymentInfo, setPaymentInfo] = useState(null)
   const [paymentError, setPaymentError] = useState('')
+  const [copyMessage, setCopyMessage] = useState('')
+  const [needsDocument, setNeedsDocument] = useState(true)
+  const pixCodeField = useRef(null)
   const [cpfCnpj, setCpfCnpj] = useState('')
   const [pending, setPending] = useState(false)
+  const [loginAction, setLoginAction] = useState(null)
   const [paymentMethod, setPaymentMethod] = useState('pix')
+  const [paymentConfig, setPaymentConfig] = useState(null)
+  const [providerError, setProviderError] = useState('')
   const [promotions, setPromotions] = useState([])
   const [promotionId, setPromotionId] = useState('')
   const [error, setError] = useState('')
   const [cancelPrompt, setCancelPrompt] = useState(false)
   const [cancelError, setCancelError] = useState('')
   const idempotencyRef = useRef({ signature: '', key: '' })
+
+  const createdAsaasOrder = useRef(null)
+  const [redirectReturn] = useState(getPaymentReturn)
+  const returnedOrderId = resumeAsaasOrder || redirectReturn?.orderId
+  const returnedPaymentId = resumeAsaasOrder ? null : redirectReturn?.paymentId
+  const [returnLoading, setReturnLoading] = useState(Boolean(returnedOrderId))
+  const [returnError, setReturnError] = useState('')
+  const [returnStatus, setReturnStatus] = useState(null)
+  const [syncVersion, setSyncVersion] = useState(0)
+  const isMercadoPago = paymentConfig?.provider === 'mercado_pago'
+  const chosenMethod = isMercadoPago ? 'mercado_pago' : paymentMethod
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getPaymentConfig(cart.companyId, controller.signal)
+      .then(setPaymentConfig)
+      .catch(cause => {
+        if (!controller.signal.aborted) setProviderError(cause.message)
+      })
+    return () => controller.abort()
+  }, [cart.companyId])
+
+  useEffect(() => {
+    if (!returnedOrderId || createdAsaasOrder.current === returnedOrderId) return
+    const controller = new AbortController()
+
+    async function restoreOrder() {
+      const orderId = returnedOrderId
+      const paymentId = returnedPaymentId
+      try {
+        const current = await getOrder(orderId, controller.signal)
+        if (controller.signal.aborted) return
+        setOrder(current)
+        setPaymentInfo(null)
+        setPaymentError('')
+        setCopyMessage('')
+        sessionStorage.setItem('ultimoPedidoId', String(current.orderId))
+
+        if (['pix', 'cartao'].includes(current.paymentMethod) && current.paymentStatus === 'pendente') {
+          try {
+            const payment = await getAsaasPayment(orderId, controller.signal)
+            if (controller.signal.aborted) return
+            setNeedsDocument(payment.requiresDocument === true)
+            if (payment.status === 'pendente' && (payment.pix || payment.invoiceUrl)) setPaymentInfo(payment)
+            if (payment.status !== current.paymentStatus) {
+              const refreshed = await getOrder(orderId, controller.signal)
+              if (!controller.signal.aborted) setOrder(refreshed)
+            }
+          } catch (cause) {
+            if (controller.signal.aborted) return
+            if (cause.status === 401) setLoginAction('restore')
+            else setPaymentError(cause.message)
+          }
+          return
+        }
+
+        if (current.paymentMethod === 'mercado_pago' && paymentId && current.paymentStatus !== 'aprovado') {
+          const result = await syncMercadoPagoPayment(orderId, paymentId, controller.signal)
+          const refreshed = await getOrder(orderId, controller.signal)
+          if (!controller.signal.aborted) {
+            setOrder(refreshed)
+            setReturnStatus(result.paymentStatus)
+            if (result.paymentStatus === 'pendente') {
+              setPaymentError('O Mercado Pago ainda não confirmou o pagamento.')
+            }
+          }
+        }
+      } catch (cause) {
+        if (controller.signal.aborted) return
+        setReturnError(cause.status === 401 ? 'Entre como cliente para consultar este pedido.' : cause.message)
+        if (cause.status === 401) setLoginAction('restore')
+      } finally {
+        if (!controller.signal.aborted) setReturnLoading(false)
+      }
+    }
+
+    restoreOrder()
+    return () => controller.abort()
+  }, [returnedOrderId, returnedPaymentId, syncVersion])
   useEffect(() => {
     if (!storeId) return
     fetch(`/api/estabelecimentos/${storeId}/promocoes`).then(r => r.ok ? r.json() : []).then(data => setPromotions(Array.isArray(data) ? data : [])).catch(() => setPromotions([]))
   }, [storeId])
+  const trackingOrderId = order?.orderId
+  const trackingFinished = ['aprovado', 'estornado', 'cancelado'].includes(order?.paymentStatus) || isCanceledOrder(order)
   useEffect(() => {
-    if (!order?.orderId || order.paymentStatus === 'aprovado' || isCanceledOrder(order)) return
+    if (!trackingOrderId || trackingFinished) return
+    const controller = new AbortController()
+    let pending = false
     const timer = window.setInterval(async () => {
+      if (pending) return
+      pending = true
       try {
-        const refreshed = await getOrder(order.orderId)
+        const refreshed = await getOrder(trackingOrderId, controller.signal)
+        if (controller.signal.aborted) return
         setOrder((current) => current?.orderId === refreshed.orderId ? { ...current, ...refreshed } : current)
       } catch { /* Mantém a tela atual se a consulta falhar temporariamente. */ }
+      finally { pending = false }
     }, 5000)
-    return () => window.clearInterval(timer)
-  }, [order?.orderId, order?.paymentStatus])
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [trackingOrderId, trackingFinished])
   const selectedPromotion = promotions.find(p => String(p.promotionId) === promotionId)
   const subtotalEstimate = cart.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0)
   const discountEstimate = selectedPromotion ? Math.round(subtotalEstimate * selectedPromotion.discount / 100) : 0
 
+  async function startPayment(orderId, method) {
+    if (method === 'mercado_pago') {
+      const payment = await createMercadoPagoPayment(orderId)
+      if (!payment?.checkoutUrl) throw new Error('O checkout do Mercado Pago não foi disponibilizado.')
+      window.location.assign(payment.checkoutUrl)
+      return
+    }
+
+    const payment = await createAsaasPayment(orderId, method, cpfCnpj)
+    setNeedsDocument(false)
+    setCopyMessage('')
+    setPaymentInfo(payment.status === 'pendente' && (payment.pix || payment.invoiceUrl) ? payment : null)
+  }
+
+  const hasPayerDocument = [11, 14].includes(cpfCnpj.replace(/\D/g, '').length)
+
   const submitOrder = async () => {
-    if (!cart.canSubmit || pending) return
-    const signature = JSON.stringify({ companyId: cart.companyId, paymentMethod, promotionId: promotionId ? Number(promotionId) : null, items: cart.items.map(({ productId, quantity }) => ({ productId, quantity })) })
+    if (!cart.canSubmit || pending || !paymentConfig?.enabled) return
+    if (!hasCustomerSession()) {
+      setLoginAction('submit')
+      return
+    }
+    if (!isMercadoPago && !hasPayerDocument) {
+      setError('Informe o CPF ou CNPJ de teste e confirme o pedido.')
+      return
+    }
+    const signature = JSON.stringify({ companyId: cart.companyId, paymentMethod: chosenMethod, promotionId: promotionId ? Number(promotionId) : null, items: cart.items.map(({ productId, quantity }) => ({ productId, quantity })) })
     if (idempotencyRef.current.signature !== signature) {
       idempotencyRef.current = { signature, key: globalThis.crypto?.randomUUID?.() || '' }
     }
@@ -59,7 +197,7 @@ function CheckoutPage({ onBack }) {
     try {
       const created = await createOrder({
         ...makeOrderPayload(cart, idempotencyRef.current.key),
-        paymentMethod,
+        paymentMethod: chosenMethod,
         promotionId: promotionId ? Number(promotionId) : null,
       })
 
@@ -68,33 +206,21 @@ function CheckoutPage({ onBack }) {
       }
 
       sessionStorage.setItem('ultimoPedidoId', String(created.orderId))
-      setOrder(created)
+      if (chosenMethod !== 'mercado_pago') {
+        createdAsaasOrder.current = String(created.orderId)
+        window.history.replaceState(window.history.state, '', '#/checkout/asaas/' + created.orderId)
+      }
+      setOrder({ ...created, paymentMethod: created.paymentMethod || chosenMethod })
       clearCart()
       try {
-        const payment = await createAsaasPayment(created.orderId, paymentMethod, cpfCnpj)
-        setPaymentInfo(payment)
+        await startPayment(created.orderId, chosenMethod)
       } catch (paymentRequestError) {
-        setPaymentError(paymentRequestError.message || 'Pedido criado, mas não foi possível gerar a cobrança. Tente novamente.')
+        if (paymentRequestError.status === 401) setLoginAction('retry')
+        else setPaymentError(paymentRequestError.message || 'Pedido criado, mas não foi possível gerar a cobrança. Tente novamente.')
       }
-
-      try {
-        const savedOrders = JSON.parse(localStorage.getItem('pedeCampusPedidos') || '[]')
-        const orderHistory = Array.isArray(savedOrders) ? savedOrders : []
-        localStorage.setItem('pedeCampusPedidos', JSON.stringify([
-          {
-            ...created,
-            companyName: created.companyName || cart.items[0]?.companyName || 'Estabelecimento',
-            status: created.preparationStatus || created.status || 'recebido',
-            createdAt: new Date().toISOString(),
-          },
-          ...orderHistory.filter((item) => String(item.orderId) !== String(created.orderId)),
-        ]))
-      } catch {
-        console.warn('Não foi possível salvar o histórico local do pedido.')
-      }
-
     } catch (requestError) {
-      setError(orderErrorMessage(requestError))
+      if (requestError.status === 401) setLoginAction('submit')
+      else setError(orderErrorMessage(requestError))
     } finally {
       setPending(false)
     }
@@ -102,14 +228,31 @@ function CheckoutPage({ onBack }) {
 
   const retryPayment = async () => {
     if (!order?.orderId || pending) return
+    if (!hasCustomerSession()) {
+      setLoginAction('retry')
+      return
+    }
     setPending(true)
     setPaymentError('')
     try {
-      const payment = await createAsaasPayment(order.orderId, paymentMethod, cpfCnpj)
-      setPaymentInfo(payment)
+      await startPayment(order.orderId, order.paymentMethod || paymentMethod)
     } catch (requestError) {
-      setPaymentError(requestError.message || 'Não foi possível gerar a cobrança.')
+      if (requestError.status === 401) setLoginAction('retry')
+      else setPaymentError(requestError.message || 'Não foi possível gerar a cobrança.')
     } finally { setPending(false) }
+  }
+
+  async function copyPixCode() {
+    const payload = paymentInfo?.pix?.payload
+    if (!payload) return
+    try {
+      await navigator.clipboard.writeText(payload)
+      setCopyMessage('Código Pix copiado.')
+    } catch {
+      pixCodeField.current?.focus()
+      pixCodeField.current?.select()
+      setCopyMessage('Código selecionado. Use a opção Copiar do seu dispositivo.')
+    }
   }
 
   const confirmCancel = async () => {
@@ -123,19 +266,45 @@ function CheckoutPage({ onBack }) {
     } catch (requestError) {
       setCancelError(requestError?.status === 401
         ? 'Entre na sua conta para cancelar este pedido.'
-        : 'Não foi possível cancelar o pedido. Tente novamente.')
+        : requestError.message || 'Não foi possível cancelar o pedido. Tente novamente.')
     } finally {
       setPending(false)
     }
   }
 
-  const backToStore = () => onBack(storeId, false)
+  const backToStore = () => onBack(order?.companyId || storeId, false)
   const backToCart = () => onBack(storeId, true)
   const isCanceled = isCanceledOrder(order)
   const canCancel = ['pending', 'awaiting_payment', 'aguardando_pagamento'].includes(String(order?.status).toLowerCase())
+  const isMercadoPagoOrder = order?.paymentMethod === 'mercado_pago'
+  const checkingPayment = Boolean(returnedPaymentId) && returnStatus !== 'recusado'
+  const actionMercadoPago = checkingPayment ? () => {
+    setReturnError('')
+    setPaymentError('')
+    setReturnLoading(true)
+    setSyncVersion(version => version + 1)
+  } : retryPayment
+  const canPay = Boolean(paymentConfig?.enabled)
+
+  async function continueAfterLogin() {
+    setLoginAction(null)
+    if (loginAction === 'submit') await submitOrder()
+    else if (loginAction === 'retry') await retryPayment()
+    else {
+      setReturnError('')
+      setPaymentError('')
+      setReturnLoading(true)
+      setSyncVersion(version => version + 1)
+    }
+  }
+
+  if (loginAction) {
+    return <Login onCustomerLogin={continueAfterLogin} onCancel={() => setLoginAction(null)} />
+  }
 
   return (
     <main className="checkout">
+      <a className="app-brand" href="#/" aria-label="PedeCampus"><BrandLogo /></a>
       {!order && cart.status === 'ready' && <nav className="checkout-progress" aria-label="Etapas do pedido">
         <span className="is-complete"><i>✓</i>Empresa</span><b /><span className="is-complete"><i>✓</i>Cardápio</span><b /><span className="is-current"><i>3</i>Pagamento</span><b /><span><i>4</i>Retirada</span>
       </nav>}
@@ -144,6 +313,10 @@ function CheckoutPage({ onBack }) {
         <h1>{order ? (isCanceled ? 'Pedido cancelado' : order.paymentStatus === 'aprovado' ? 'Pagamento confirmado' : 'Aguardando pagamento') : 'Pagamento'}</h1>
         <p className="checkout__intro">{order ? 'Confira as informações para retirar seu pedido.' : 'Escolha como deseja pagar e confira os dados do seu pedido.'}</p>
       </header>
+      {providerError && <p className="checkout__error" role="alert">{providerError}</p>}
+      {!paymentConfig && !providerError && <p className="checkout__loading" role="status">Carregando formas de pagamento…</p>}
+      {returnError && <p className="checkout__error" role="alert">{returnError}</p>}
+      {returnLoading && <p className="checkout__loading" role="status">Verificando o pagamento…</p>}
 
       {order ? (
         <section className="checkout__confirmation" aria-live="polite">
@@ -155,24 +328,45 @@ function CheckoutPage({ onBack }) {
             <div><dt>Total confirmado</dt><dd>{formatBRL(order.totalCents || 0)}</dd></div>
             <div><dt>Local de retirada</dt><dd>{order.pickupLocation || order.companyName || 'Consulte o estabelecimento'}</dd></div>
           </dl>
-          <section className="checkout__payment checkout__payment--confirmation" aria-live="polite">
+
+          {isMercadoPagoOrder && canCancel && (
+            <section className="checkout__payment checkout__payment--confirmation" aria-live="polite">
+              <div>
+                <strong>Mercado Pago</strong>
+                <p>Finalize o pagamento no Mercado Pago.</p>
+                {paymentError && <p className="checkout__error" role="alert">{paymentError}</p>}
+                <button type="button" className="checkout__button checkout__button--secondary" disabled={pending || returnLoading} onClick={actionMercadoPago}>
+                  {returnLoading ? 'Verificando…' : checkingPayment ? 'Verificar pagamento' : pending ? 'Abrindo checkout…' : 'Abrir Mercado Pago'}
+                </button>
+              </div>
+            </section>
+          )}
+          {!isMercadoPagoOrder && !isCanceled && canCancel && order.paymentStatus === 'pendente' && <section className="checkout__payment checkout__payment--confirmation" aria-live="polite">
             <span aria-hidden="true">✓</span>
             <div><strong>{order.paymentMethod === 'cartao' ? 'Pagamento com cartão' : 'Pagamento via Pix'}</strong><br />
               {paymentInfo?.pix?.encodedImage ? <div className="asaas-pix-payment">
-                <p>Escaneie o QR Code com o aplicativo do seu banco:</p>
+                <p>QR Code emitido pelo Asaas Sandbox para este pedido de teste.</p>
                 <img className="asaas-pix-qr" src={`data:image/png;base64,${paymentInfo.pix.encodedImage}`} alt="QR Code Pix para pagamento" />
-                <label htmlFor="asaas-pix-copy">Pix copia e cola</label>
-                <textarea id="asaas-pix-copy" readOnly value={paymentInfo.pix.payload || ''} rows={3} />
-                <button type="button" className="checkout__button checkout__button--secondary" onClick={() => navigator.clipboard?.writeText(paymentInfo.pix.payload || '')}>Copiar código Pix</button>
+                <label htmlFor="asaas-pix-copy">Pix Copia e Cola</label>
+                <textarea id="asaas-pix-copy" ref={pixCodeField} readOnly value={paymentInfo.pix.payload} rows={3} />
+                <button type="button" className="checkout__button checkout__button--secondary" onClick={copyPixCode}>Copiar código Pix</button>
+                {copyMessage && <p role="status">{copyMessage}</p>}
                 <small>Esta tela consulta automaticamente o status do pagamento. Após a confirmação, o código de retirada será exibido.</small>
-              </div> : paymentInfo?.invoiceUrl ? <div className="asaas-card-payment">
-                <p>Para cadastrar o cartão com segurança, finalize o pagamento na página protegida do Asaas.</p>
-                <a className="checkout__button" href={paymentInfo.invoiceUrl} target="_blank" rel="noreferrer">Cadastrar cartão e pagar</a>
-              </div> : <p>Pedido registrado. {paymentError || 'Aguardando geração dos dados de pagamento.'}</p>}
+              </div> : order.paymentMethod === 'cartao' && paymentInfo?.invoiceUrl ? <div className="asaas-card-payment">
+                <p>Use um cartão de teste na página do Asaas Sandbox.</p>
+                <a className="checkout__button" href={paymentInfo.invoiceUrl} target="_blank" rel="noreferrer">Abrir cartão de teste</a>
+              </div> : <p>{pending || returnLoading ? 'Buscando os dados do pagamento.' : 'Pedido registrado. Consulte a cobrança para continuar.'}</p>}
               {paymentError && <p className="checkout__error" role="alert">{paymentError}</p>}
-              {!paymentInfo && <button type="button" className="checkout__button checkout__button--secondary" disabled={pending} onClick={retryPayment}>{pending ? 'Gerando cobrança…' : 'Tentar gerar pagamento novamente'}</button>}
+              {!paymentInfo && !returnLoading && !pending && needsDocument && (
+                <label className="asaas-cpf-field">
+                  CPF ou CNPJ de teste
+                  <input type="text" inputMode="numeric" autoComplete="off" maxLength={18}
+                    value={cpfCnpj} onChange={event => setCpfCnpj(event.target.value)} disabled={pending} />
+                </label>
+              )}
+              {!paymentInfo && <button type="button" className="checkout__button checkout__button--secondary" disabled={pending || returnLoading || (needsDocument && ![11, 14].includes(cpfCnpj.replace(/\D/g, '').length))} onClick={retryPayment}>{pending || returnLoading ? 'Buscando cobrança…' : order.paymentMethod === 'pix' ? 'Consultar QR Code Pix' : 'Consultar pagamento com cartão'}</button>}
             </div>
-          </section>
+          </section>}
           {!isCanceled && canCancel && (
             <div className="checkout__cancel-area">
               {cancelPrompt ? <div className="checkout__cancel-confirm" role="group" aria-label="Confirmar cancelamento">
@@ -188,9 +382,14 @@ function CheckoutPage({ onBack }) {
             type="button"
             className="checkout__button"
             onClick={() => {
-              window.location.hash = '#/pedidos'
+              window.location.hash = '/acompanhar-pedido/' + order.orderId
             }}
           >Acompanhar pedido</button>
+        </section>
+      ) : returnedOrderId ? (
+        <section className="checkout__empty">
+          {returnError && !hasCustomerSession() && <button type="button" className="checkout__button" onClick={() => setLoginAction('restore')}>Entrar como cliente</button>}
+          <a className="checkout__button checkout__button--secondary" href="#/pedidos">Ver meus pedidos</a>
         </section>
       ) : cart.status === 'empty' ? (
         <section className="checkout__empty" role="status"><h2>Seu carrinho está vazio</h2><p>Adicione itens antes de finalizar o pedido.</p><button className="checkout__button checkout__button--secondary" onClick={backToStore} type="button">Voltar à loja</button></section>
@@ -201,6 +400,11 @@ function CheckoutPage({ onBack }) {
           <section className="checkout__payment-card" aria-labelledby="payment-title">
             <p className="checkout__label">FORMA DE PAGAMENTO</p>
             <h2 id="payment-title">Como você quer pagar?</h2>
+            {isMercadoPago ? (
+              <div className="checkout__payment-hint"><span>Mercado Pago</span><span>{paymentConfig.testMode
+                ? 'Simule Pix ou cartão na página de teste do Mercado Pago, sem cobrança real.'
+                : 'Escolha Pix ou cartão na página do Mercado Pago.'}</span></div>
+            ) : paymentConfig?.enabled && <>
             <div className="checkout__payment-options" role="radiogroup" aria-labelledby="payment-title">
               <label className={`checkout__payment-option${paymentMethod === 'pix' ? ' is-selected' : ''}`}>
                 <input className="checkout__payment-input" type="radio" name="payment-method" value="pix"
@@ -210,15 +414,18 @@ function CheckoutPage({ onBack }) {
               <label className={`checkout__payment-option${paymentMethod === 'cartao' ? ' is-selected' : ''}`}>
                 <input className="checkout__payment-input" type="radio" name="payment-method" value="cartao"
                   checked={paymentMethod === 'cartao'} disabled={pending} onChange={(event) => setPaymentMethod(event.target.value)} />
-                <span className="checkout__method-icon">C</span><span className="checkout__method-copy"><strong>Cartão</strong><small>Crédito ou débito</small></span><span className="checkout__radio" aria-hidden="true">{paymentMethod === 'cartao' ? '✓' : ''}</span>
+                <span className="checkout__method-icon">C</span><span className="checkout__method-copy"><strong>Cartão</strong><small>Crédito</small></span><span className="checkout__radio" aria-hidden="true">{paymentMethod === 'cartao' ? '✓' : ''}</span>
               </label>
             </div>
             <div className="asaas-cpf-field">
+              <p className="checkout__payment-hint"><strong>Asaas Sandbox — ambiente de demonstração</strong><br />Pix e cartão são testes e não geram cobrança real.</p>
               <label htmlFor="asaas-cpf-cnpj">CPF ou CNPJ do pagador</label>
               <input id="asaas-cpf-cnpj" type="text" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="Digite somente números ou com pontuação" value={cpfCnpj} disabled={pending} onChange={(event) => setCpfCnpj(event.target.value)} />
-              <small>Necessário para cadastrar o pagador no Asaas. O PedeCampus envia esse dado ao provedor para gerar a cobrança.</small>
+              <small>Use um CPF/CNPJ de teste aceito pelo ambiente Sandbox. Nenhuma cobrança real será feita.</small>
             </div>
-            <p className="checkout__payment-hint"><span className="checkout__method-icon" aria-hidden="true">{paymentMethod === 'pix' ? 'P' : 'C'}</span><span>{paymentMethod === 'pix' ? 'Ao confirmar, será gerado um QR Code Pix pelo Asaas.' : 'Ao confirmar, você será direcionado ao ambiente seguro do Asaas para cadastrar o cartão e pagar.'}</span></p>
+            <p className="checkout__payment-hint"><span className="checkout__method-icon" aria-hidden="true">{paymentMethod === 'pix' ? 'P' : 'C'}</span><span>{paymentMethod === 'pix' ? 'Gere o QR Code e o código Pix Copia e Cola pelo Asaas.' : 'Ao confirmar, você será direcionado ao ambiente seguro do Asaas para cadastrar o cartão e pagar.'}</span></p>
+            </>}
+            {paymentConfig && !paymentConfig.enabled && <p className="checkout__error" role="alert">Pagamento indisponível. A loja ainda precisa configurar o provedor.</p>}
           </section>
           <section className="checkout__review checkout__review--summary" aria-labelledby="checkout-items-title">
             <div className="checkout__section-heading"><div><p className="checkout__label">RESUMO</p><h2 id="checkout-items-title">Seu pedido</h2></div><span className="checkout__count">{cart.items.length} {cart.items.length === 1 ? 'item' : 'itens'}</span></div>
@@ -233,7 +440,7 @@ function CheckoutPage({ onBack }) {
               </li>)}
             </ul>
             {error && <p className="checkout__error" role="alert">{error}</p>}
-            <div className="checkout__actions"><button type="button" className="checkout__button checkout__button--secondary" onClick={backToCart}>Voltar ao carrinho</button><button type="button" className="checkout__button" disabled={!cart.canSubmit || pending || ![11, 14].includes(cpfCnpj.replace(/\D/g, '').length)} onClick={submitOrder}>{pending ? 'Confirmando…' : 'Confirmar pedido'}</button></div>
+            <div className="checkout__actions"><button type="button" className="checkout__button checkout__button--secondary" onClick={backToCart}>Voltar ao carrinho</button><button type="button" className="checkout__button" disabled={!cart.canSubmit || pending || !canPay} onClick={submitOrder}>{pending ? 'Confirmando…' : isMercadoPago ? 'Ir para o Mercado Pago' : 'Confirmar pedido'}</button></div>
             {pending && <p className="checkout__loading" role="status">Enviando seu pedido com segurança…</p>}
             <p className="checkout__secure-note">Ao enviar, o servidor valida novamente o preço e o estoque.</p>
           </section>

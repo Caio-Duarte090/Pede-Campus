@@ -9,9 +9,13 @@ const visuals = { Combos: 'burger', Refeições: 'bowl', Lanches: 'snack', Bebid
 
 function ProductCard({ product, onAdd }) {
   const label = getCategoryLabel(product.category)
+  const [failedPhoto, setFailedPhoto] = useState(null)
   return (
     <article className="product-card">
-      <ProductVisual kind={visuals[label] || 'bowl'} />
+      {product.imagePath && failedPhoto !== product.imagePath
+        ? <img className="product-photo" src={product.imagePath} alt={'Foto de ' + product.name}
+            loading="lazy" decoding="async" onError={() => setFailedPhoto(product.imagePath)} />
+        : <ProductVisual kind={visuals[label] || 'bowl'} />}
       <div className="product-info">
         <div className="product-meta">
           <span><Icon name="star" size={13} />{label || product.category}</span>
@@ -101,6 +105,11 @@ export default function Catalog({ companyId, companyName, search, category, onCa
         <div className="product-grid">
           {visible.map((product) => <ProductCard key={product.productId} product={product} onAdd={handleAdd} />)}
         </div>
+      )}
+      {visible?.some(product => product.imagePath?.startsWith('/fotos-cardapio/')) && (
+        <a className="catalog-photo-credits" href="/fotos-cardapio/creditos.txt" target="_blank" rel="noreferrer">
+          Imagens ilustrativas e créditos
+        </a>
       )}
     </>
   )

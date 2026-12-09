@@ -4,8 +4,11 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', tim
 const STATUS_LABELS = {
   recebido: 'Recebido',
   em_preparo: 'Em preparo',
-  pronto: 'Pronto',
+  pronto: 'Pronto para retirada',
+  concluido: 'Concluído',
   aguardando_pagamento: 'Aguardando pagamento',
+  vencido: 'Pagamento vencido',
+  estornado: 'Pagamento estornado',
   cancelado: 'Cancelado',
 }
 
@@ -46,6 +49,9 @@ export function getOrderId(order) {
 }
 
 export function getOrderStatus(order) {
+  if (order?.paymentStatus === 'pendente') return 'aguardando_pagamento'
+  if (order?.paymentStatus === 'estornado') return 'estornado'
+  if (order?.paymentStatus === 'vencido') return 'vencido'
   return order?.preparationStatus ?? order?.statusPreparo ?? order?.status_preparo ?? order?.preparation_status ?? 'recebido'
 }
 
@@ -83,11 +89,12 @@ export function getNotificationDate(notification) {
 export function getNextPreparationStatus(status) {
   if (status === 'recebido') return 'em_preparo'
   if (status === 'em_preparo') return 'pronto'
+  if (status === 'pronto') return 'concluido'
   return null
 }
 
 export function companyQueueErrorMessage(error) {
-  if (error?.status === 401) return 'A autenticação da empresa ainda não está conectada. A fila será liberada quando o middleware fornecer req.auth.companyId.'
+  if (error?.status === 401) return 'Entre na sua conta de empresa para acessar a fila.'
   if (error?.status === 403) return 'Sua conta não tem acesso a esta fila.'
   if (error?.status === 404) return 'Este pedido ou notificação não está mais disponível.'
   if (error?.status === 409) return 'O pedido mudou de estado. Atualize a fila e tente novamente.'

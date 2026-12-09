@@ -29,7 +29,7 @@ Execute, nesta ordem, os arquivos SQL:
 
 1. Rode `database/schema.sql`, que já inclui as alterações de `001` e `002`.
 2. Para um ambiente de demonstração, rode `database/seed.sql`.
-3. Aplique as migrações `003` a `007` em ordem numérica.
+3. Aplique as migrações `003` a `008` em ordem numérica.
 4. Para incluir a Cantina Ipê e seu cardápio de demonstração, rode `database/seed_cantina_ipe.sql`.
 
 ### 2. Configurar o backend
@@ -83,25 +83,22 @@ O Vite já está configurado para encaminhar as chamadas `/api` para `http://loc
 - Carrinho e checkout
 - Cadastro e login
 - Painel do cliente
-- Histórico local dos pedidos e acompanhamento do último pedido
-- Selos e recompensas
+- Histórico da conta e acompanhamento de cada pedido, com atualização automática
+- Selos por estabelecimento, consulta de saldo e resgate de recompensas
 - Perfil e preferências
 
 ### Empresa
 
 - Visão geral
-- Fila, notificações e histórico de pedidos
+- Fila, notificações, confirmação de retirada e histórico de pedidos
 - Cadastro, edição e ativação/desativação de produtos
 - Consulta do estoque
-- Cadastro local de promoções
+- Cadastro de promoções e configuração do programa de fidelidade
 - Visualização dos dados da empresa
 
 ## Observações de integração
 
 - A autenticação e os pedidos dependem do backend e do PostgreSQL configurados.
-- O histórico exibido na área do cliente é mantido no armazenamento local do navegador, pois a API atual não possui uma rota de listagem de pedidos do cliente.
-- A tela de promoções salva os registros no navegador; a API ainda não possui endpoints de campanhas.
-- A API de produtos permite informar estoque inicial, mas ainda não oferece endpoint para ajustar o estoque depois do cadastro.
 - Os dados de perfil do cliente são mantidos localmente nesta versão; a API atual não possui endpoint para edição do perfil.
 
 
@@ -135,3 +132,34 @@ psql -U SEU_USUARIO -d SEU_BANCO -f database/migrations/006_promotions_stock_exp
 ```
 
 Depois, inicie backend e frontend normalmente. A conta da empresa só consegue gerenciar produtos, estoque e promoções da própria loja. No checkout, o cliente verá apenas promoções ativas e dentro do período de validade da loja selecionada; o backend valida novamente a promoção e calcula o desconto antes de gravar o pedido.
+
+## Retirada e fidelidade
+
+Para atualizar um banco existente, aplique a [migração 008](database/migrations/008_fidelidade.sql) depois da `007` e reinicie a API.
+
+1. Em **Empresa → Fidelidade**, ative o programa, escolha o produto da recompensa e informe seu custo em selos.
+2. Em **Empresa → Pedidos**, inicie o preparo, marque o pedido como pronto e confirme a retirada após a entrega. O código completo fica disponível após a confirmação do pagamento.
+3. Cada pedido pago e entregue enquanto o programa estiver ativo concede um selo naquela loja. O programa começa sem crédito retroativo para pedidos já concluídos.
+4. Em **Meus selos**, o cliente consulta o saldo de cada loja e resgata o produto quando tiver selos suficientes e houver estoque. O resgate gera um pedido de retirada sem cobrança e pode ser entregue pela fila da empresa.
+
+Pedidos e saldos são vinculados à conta e consultados periodicamente no servidor.
+
+## Publicação de demonstração na Vercel
+
+O frontend Vite e a API Express usam o mesmo domínio. A configuração em `vercel.json` publica `dist` para o frontend e encaminha `/api` à função Express. No desenvolvimento, o proxy do Vite continua encaminhando a API para a porta 3001.
+
+1. Na raiz, autentique a CLI com `npx vercel login` e vincule o projeto com `npx vercel link`.
+2. Conecte um PostgreSQL, como Neon pelo Storage Marketplace. Configure `DATABASE_URL` com a conexão pooled e `DATABASE_URL_UNPOOLED` com a conexão direta para as migrações. A aplicação verifica o certificado TLS na conexão remota.
+3. Configure `JWT_SECRET` e, para testar pagamentos, `ASAAS_API_KEY`, `ASAAS_BASE_URL=https://api-sandbox.asaas.com/v3` e `ASAAS_WEBHOOK_TOKEN`. Grave os valores nas variáveis de ambiente do projeto, sem prefixo `VITE_`.
+4. Em um **banco novo**, baixe as variáveis do ambiente de teste em um arquivo local ignorado pelo Git e execute o script:
+
+   ```powershell
+   npx.cmd vercel env pull .env.local --environment=preview
+   node --env-file=.env.local backend/scripts/migrate.js
+   ```
+
+   O script registra as migrações aplicadas e cria apenas os campus necessários ao cadastro. Cadastre a empresa e o cliente pelo aplicativo. Para um banco existente preparado manualmente, confira a última migração aplicada e execute apenas as pendentes.
+
+5. Publique a demonstração com `npx vercel deploy`. Verifique `GET /api/health`, que deve retornar `database: connected`. Depois valide cadastro, pedidos, retirada e resgate na URL publicada. Para pagamentos do Sandbox, aponte o webhook do Asaas para `/api/webhooks/asaas` no domínio acessível ao provedor, usando o token configurado.
+
+As credenciais da conta e os arquivos de ambiente ficam fora do Git.

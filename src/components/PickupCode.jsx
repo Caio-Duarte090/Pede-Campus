@@ -11,6 +11,10 @@ function PickupCode({ pedido }) {
 
     if (cancelado) {
         mensagem = "Este pedido foi cancelado.";
+    } else if (pedido.status === "concluido" || statusPreparo === "concluido") {
+        mensagem = "A retirada foi confirmada.";
+    } else if (pedido.paymentStatus !== "aprovado") {
+        mensagem = "O código será liberado após a aprovação do pagamento.";
     } else if (pronto) {
         mensagem = "Seu pedido está pronto! Apresente o código no balcão.";
     } else {
@@ -62,9 +66,9 @@ function PickupCode({ pedido }) {
 
             <button
                 className="back-button"
-                onClick={() => window.location.href = "/"}
+                onClick={() => window.location.hash = "/pedidos"}
             >
-                Voltar ao início
+                Voltar aos meus pedidos
             </button>
         </aside>
     );

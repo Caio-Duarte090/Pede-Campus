@@ -39,6 +39,7 @@
 .company-orders__card-kicker { margin: 0; color: var(--company-muted); font-size: 12px; font-weight: 650; }
 .company-orders__card-header h3 { margin: 2px 0 0; font-size: 20px; letter-spacing: -.02em; }
 .company-orders__status { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.company-orders__status--aguardando_pagamento, .company-orders__status--vencido { color: #714700; background: #fff3d7; }
 .company-orders__status--recebido { color: #714700; background: #fff3d7; }
 .company-orders__status--em_preparo { color: #4e4088; background: #eeeafd; }
 .company-orders__status--pronto { color: #285c37; background: #e7f5e9; }
@@ -79,3 +80,6 @@
 @media (prefers-reduced-motion: reduce) {
   .company-orders *, .company-orders *::before, .company-orders *::after { scroll-behavior: auto !important; }
 }
+
+.company-orders__card-header > div { min-width: 0; }
+.company-orders__card h3, .company-orders__history h3 { overflow-wrap: anywhere; }

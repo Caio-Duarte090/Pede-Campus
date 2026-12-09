@@ -1,6 +1,9 @@
 
-import { Router } from 'express';
+import { randomUUID } from 'node:crypto';
+import { json, Router } from 'express';
 import { pool } from '../db/pool.js';
+import { isCalendarDate } from '../services/calendarDate.js';
+import { normalizeProductPhoto } from '../services/productPhoto.js';
 
 const router = Router({ mergeParams: true });
 
@@ -26,6 +29,16 @@ function canManage(request, response, companyId) {
   return true;
 }
 
+const parseProductJson = json({ limit: '2800kb', inflate: false });
+
+function readProductChanges(request, response, next) {
+  const companyId = getCompanyId(request);
+  if (!companyId) return response.status(400).json({ error: 'Loja inválida.' });
+  if (!canManage(request, response, companyId)) return;
+  request.productPhotoBody = true;
+  return parseProductJson(request, response, next);
+}
+
 function getProductId(request) {
   const value = request.params.productId;
 
@@ -45,6 +58,7 @@ function validateProduct(body) {
   const description = typeof body.description === 'string' ? body.description.trim() : '';
   const category = typeof body.category === 'string' ? body.category.trim() : '';
   const price = body.unitPriceCents;
+  const imagePath = body.imagePath;
 
   if (
     !name ||
@@ -52,6 +66,8 @@ function validateProduct(body) {
     description.length > 255 ||
     !category ||
     category.length > 100 ||
+    (imagePath != null && (typeof imagePath !== 'string' || !/^\/fotos-cardapio\/[a-z0-9-]{1,64}\.jpg$/.test(imagePath))) ||
+    (body.imageBase64 !== undefined && imagePath !== undefined) ||
     !Number.isSafeInteger(price) ||
     price < 0 ||
     price > MAX_PRICE_CENTS
@@ -64,6 +80,8 @@ function validateProduct(body) {
     description,
     category,
     price: (price / 100).toFixed(2),
+    imagePath,
+    imageBase64: body.imageBase64,
   };
 }
 
@@ -78,6 +96,9 @@ function serializeProduct(row) {
     productId: row.productId,
     name: row.name,
     description: row.description ?? '',
+    imagePath: row.imageVersion
+      ? `/api/estabelecimentos/${row.companyId}/produtos/${row.productId}/foto?versao=${row.imageVersion}`
+      : row.imagePath ?? null,
     category: row.category?.trim() || 'Outros',
     unitPriceCents,
     stockQuantity: Math.max(Number(row.stockQuantity) || 0, 0),
@@ -95,6 +116,8 @@ const SELECT_PRODUCTS = `
     p.id_produto AS "productId",
     p.nome AS name,
     p.descricao AS description,
+    p.imagem_path AS "imagePath",
+    p.imagem_versao AS "imageVersion",
     p.categoria AS category,
     (p.preco_base * 100)::bigint AS "unitPriceCents",
     GREATEST(COALESCE(p.qtd_estoque, 0), 0) AS "stockQuantity",
@@ -109,7 +132,7 @@ async function listProducts(companyId, includeInactive) {
   const result = await pool.query(
     `${SELECT_PRODUCTS}
       WHERE e.id_empresa = $1
-      ${includeInactive ? '' : 'AND p.ativo = TRUE'}
+      ${includeInactive ? '' : 'AND p.ativo = TRUE AND (p.data_validade IS NULL OR p.data_validade >= CURRENT_DATE)'}
       ORDER BY p.id_produto`,
     [companyId],
   );
@@ -185,8 +208,37 @@ router.get('/gerenciamento', async (request, response) => {
   }
 });
 
+// Fotos enviadas podem ser vistas no cardápio ou pela própria loja.
+router.get('/:productId/foto', async (request, response) => {
+  const companyId = getCompanyId(request);
+  const productId = getProductId(request);
+  const version = request.query.versao;
+  const canPreview = request.auth?.role === 'company' && request.auth.companyId === companyId;
+
+  response.set('Cache-Control', 'private, no-store');
+  if (!companyId || !productId || typeof version !== 'string' ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(version)) {
+    return response.status(404).end();
+  }
+
+  try {
+    const { rows: [product] } = await pool.query(
+      `SELECT imagem_bytes AS photo FROM PRODUTO
+       WHERE id_produto = $1 AND FK_ESTABELECIMENTO_id_empresa = $2
+         AND imagem_versao = $3
+         AND ($4 OR (ativo = TRUE AND (data_validade IS NULL OR data_validade >= CURRENT_DATE)))`,
+      [productId, companyId, version, canPreview],
+    );
+    if (!product?.photo) return response.status(404).end();
+    return response.set('X-Content-Type-Options', 'nosniff').type('image/jpeg').send(product.photo);
+  } catch {
+    console.error('Product photo retrieval failed');
+    return response.status(500).end();
+  }
+});
+
 // Cadastro de produto.
-router.post('/', async (request, response) => {
+router.post('/', readProductChanges, async (request, response) => {
   const companyId = getCompanyId(request);
   const product = validateProduct(request.body);
   const stock = request.body?.stockQuantity ?? 0;
@@ -202,7 +254,8 @@ router.post('/', async (request, response) => {
     return;
   }
 
-  if (!canManage(request, response, companyId)) return;
+  const photo = await normalizeProductPhoto(product.imageBase64);
+  if (photo === null) return response.status(400).json({ error: 'Escolha uma foto JPG, PNG ou WebP válida de até 2 MB.' });
 
   const client = await pool.connect();
 
@@ -223,9 +276,10 @@ router.post('/', async (request, response) => {
     const inserted = await client.query(
       `INSERT INTO PRODUTO (
         nome, descricao, categoria, preco_base,
-        qtd_estoque, FK_ESTABELECIMENTO_id_empresa, ativo
+        qtd_estoque, FK_ESTABELECIMENTO_id_empresa, ativo,
+        imagem_path, imagem_bytes, imagem_versao
       )
-      VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+      VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $8, $9)
       RETURNING id_produto`,
       [
         product.name,
@@ -234,6 +288,9 @@ router.post('/', async (request, response) => {
         product.price,
         stock,
         companyId,
+        product.imagePath ?? null,
+        photo ?? null,
+        photo ? randomUUID() : null,
       ],
     );
 
@@ -266,7 +323,7 @@ router.post('/', async (request, response) => {
 });
 
 // Edição dos dados do produto.
-router.put('/:productId', async (request, response) => {
+router.put('/:productId', readProductChanges, async (request, response) => {
   const companyId = getCompanyId(request);
   const productId = getProductId(request);
   const product = validateProduct(request.body);
@@ -275,7 +332,8 @@ router.put('/:productId', async (request, response) => {
     response.status(400).json({ error: 'Invalid product data' });
     return;
   }
-  if (!canManage(request, response, companyId)) return;
+  const photo = await normalizeProductPhoto(product.imageBase64);
+  if (photo === null) return response.status(400).json({ error: 'Escolha uma foto JPG, PNG ou WebP válida de até 2 MB.' });
 
   try {
     const result = await pool.query(
@@ -283,7 +341,10 @@ router.put('/:productId', async (request, response) => {
           SET nome = $1,
               descricao = $2,
               categoria = $3,
-              preco_base = $4
+              preco_base = $4,
+              imagem_path = CASE WHEN $7 THEN $8 ELSE imagem_path END,
+              imagem_bytes = CASE WHEN $7 THEN $9 ELSE imagem_bytes END,
+              imagem_versao = CASE WHEN $7 THEN $10 ELSE imagem_versao END
         WHERE id_produto = $5
           AND FK_ESTABELECIMENTO_id_empresa = $6
       RETURNING id_produto`,
@@ -294,6 +355,10 @@ router.put('/:productId', async (request, response) => {
         product.price,
         productId,
         companyId,
+        product.imagePath !== undefined || photo !== undefined,
+        product.imagePath ?? null,
+        photo ?? null,
+        photo ? randomUUID() : null,
       ],
     );
 
@@ -310,7 +375,7 @@ router.put('/:productId', async (request, response) => {
 });
 
 // Ativação ou desativação do produto.
-router.patch('/:productId/status', async (request, response) => {
+router.patch('/:productId/status', json({ limit: '16kb' }), async (request, response) => {
   const companyId = getCompanyId(request);
   const productId = getProductId(request);
   const { active } = request.body ?? {};
@@ -347,20 +412,57 @@ router.patch('/:productId/status', async (request, response) => {
 
 
 // Ajuste manual de estoque e validade: somente a própria loja pode alterar.
-router.patch('/:productId/estoque', async (request, response) => {
-  const companyId = getCompanyId(request); const productId = getProductId(request);
-  const quantity = request.body?.quantity; const expiryDate = request.body?.expiryDate || null;
-  if (!companyId || !productId || !Number.isInteger(quantity) || quantity < 0 || quantity > MAX_INT || (expiryDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate))) return response.status(400).json({ error: 'Informe quantidade e validade válidas.' });
+router.patch('/:productId/estoque', json({ limit: '16kb' }), async (request, response) => {
+  const companyId = getCompanyId(request);
+  const productId = getProductId(request);
+  const { quantity, expectedQuantity, expiryDate = null } = request.body ?? {};
+  const validStock = value => Number.isInteger(value) && value >= 0 && value <= MAX_INT;
+  if (!companyId || !productId || !validStock(quantity) ||
+      (expectedQuantity !== undefined && !validStock(expectedQuantity)) ||
+      (expiryDate !== null && expiryDate !== '' && !isCalendarDate(expiryDate))) {
+    return response.status(400).json({ error: 'Informe quantidade e validade válidas.' });
+  }
   if (!canManage(request, response, companyId)) return;
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const updated = await client.query(`UPDATE PRODUTO SET qtd_estoque=$1, data_validade=$2 WHERE id_produto=$3 AND FK_ESTABELECIMENTO_id_empresa=$4 RETURNING qtd_estoque AS quantity, data_validade AS "expiryDate"`, [quantity, expiryDate, productId, companyId]);
-    if (!updated.rowCount) { await client.query('ROLLBACK'); return response.status(404).json({ error: 'Produto não encontrado.' }); }
-    await client.query(`INSERT INTO ESTOQUE (quantidade_atual,data_atualizacao,tipo_entrada_saida,FK_PRODUTO_id_produto,observacao) VALUES ($1,CURRENT_DATE,'ajuste',$2,'Ajuste manual realizado pela loja')`, [quantity, productId]);
-    await client.query('COMMIT'); return response.json(updated.rows[0]);
-  } catch { await client.query('ROLLBACK'); return response.status(500).json({ error: 'Não foi possível atualizar o estoque.' }); }
-  finally { client.release(); }
+    const current = await client.query(
+      `SELECT COALESCE(qtd_estoque, 0) AS quantity
+         FROM PRODUTO
+        WHERE id_produto = $1 AND FK_ESTABELECIMENTO_id_empresa = $2
+        FOR UPDATE`,
+      [productId, companyId],
+    );
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return response.status(404).json({ error: 'Produto não encontrado.' });
+    }
+    if (expectedQuantity !== undefined && current.rows[0].quantity !== expectedQuantity) {
+      await client.query('ROLLBACK');
+      return response.status(409).json({ error: 'O estoque mudou enquanto você editava. Confira a quantidade atual e refaça o ajuste.' });
+    }
+
+    const updated = await client.query(
+      `UPDATE PRODUTO
+          SET qtd_estoque = $1, data_validade = $2
+        WHERE id_produto = $3 AND FK_ESTABELECIMENTO_id_empresa = $4
+        RETURNING qtd_estoque AS quantity, data_validade AS "expiryDate"`,
+      [quantity, expiryDate || null, productId, companyId],
+    );
+    await client.query(
+      `INSERT INTO ESTOQUE (quantidade_atual, data_atualizacao, tipo_entrada_saida, FK_PRODUTO_id_produto, observacao)
+       VALUES ($1, CURRENT_DATE, 'ajuste', $2, 'Ajuste manual realizado pela loja')`,
+      [quantity, productId],
+    );
+    await client.query('COMMIT');
+    return response.json(updated.rows[0]);
+  } catch {
+    await client.query('ROLLBACK');
+    return response.status(500).json({ error: 'Não foi possível atualizar o estoque.' });
+  } finally {
+    client.release();
+  }
 });
 
 export default router;

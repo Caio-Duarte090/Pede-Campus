@@ -14,7 +14,7 @@ import { useCart } from './features/cart/useCart.js'
 import CheckoutPage from './features/checkout/CheckoutPage.jsx'
 import Establishments from './features/establishments/Establishments.jsx'
 import { CustomerDashboard, CustomerOrders, CustomerRewards, CustomerProfile, CustomerNotifications } from './features/customer/CustomerPages.jsx'
-import { CompanyDashboard, CompanyProducts, CompanyInventory, CompanyPromotions, CompanyProfile, CompanyOrdersPage } from './features/company-workspace/CompanyWorkspace.jsx'
+import { CompanyDashboard, CompanyProducts, CompanyInventory, CompanyPromotions, CompanyProfile, CompanyOrdersPage, CompanyLoyalty } from './features/company-workspace/CompanyWorkspace.jsx'
 
 import Login from './features/auth/Login.jsx'
 import CadastroUsuario from './features/auth/CadastroUsuario.jsx'
@@ -58,7 +58,9 @@ function AppContent() {
     endereco: 'Rua das Palmeiras, 100',
   })
 
-  const isCheckout = route === '/checkout'
+  const mercadoPagoReturn = route === '/' && Boolean(new URLSearchParams(window.location.search).get('mp_order'))
+  const asaasOrderId = /^\/checkout\/asaas\/([1-9]\d{0,9})$/.exec(route)?.[1]
+  const isCheckout = route === '/checkout' || Boolean(asaasOrderId) || mercadoPagoReturn
   const isLogin = route === '/login' || route === '/login-empresa'
   const isForgotPassword = route === '/esqueci-senha'
   const isCustomerRegistration = route === '/cadastro'
@@ -66,11 +68,12 @@ function AppContent() {
   const tipoConta = useSyncExternalStore(subscribeToRoute, getAccountType)
   const isAuthorizedCompany = isCompany && tipoConta === 'empresa'
   const isCompanyRegistration = route === '/cadastro-empresa'
-  const isTracking = route === '/acompanhar-pedido'
+  const trackingId = route.match(/^\/acompanhar-pedido\/([^/]+)$/)?.[1]
+  const isTracking = route === '/acompanhar-pedido' || Boolean(trackingId)
 
   const companyId = /^\/estabelecimentos\/([0-9]+)$/.exec(route)?.[1]
   const customerRoutes = ['/painel', '/pedidos', '/selos', '/perfil', '/notificacoes']
-  const isCustomer = route === '/' || Boolean(companyId) || customerRoutes.includes(route)
+  const isCustomer = !mercadoPagoReturn && (route === '/' || Boolean(companyId) || customerRoutes.includes(route))
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -155,7 +158,7 @@ function AppContent() {
               setCampusSelecionado={setCampusSelecionado}
             />
 
-            <OrderTracking />
+            <OrderTracking key={trackingId || "latest"} orderId={trackingId} />
           </div>
         </>
       )}
@@ -163,7 +166,7 @@ function AppContent() {
       {!isCustomer && !isTracking && (!isCompany || isAuthorizedCompany) && (
         <div className="app-main">
           {isCheckout && (
-            <CheckoutPage onBack={returnFromPayment} />
+            <CheckoutPage onBack={returnFromPayment} resumeAsaasOrder={asaasOrderId} />
           )}
 
           {isLogin && <Login key={route} tipoInicial={route === '/login-empresa' ? 'empresa' : 'cliente'} />}
@@ -179,6 +182,7 @@ function AppContent() {
           {isAuthorizedCompany && route === '/empresa/produtos' && <CompanyProducts />}
           {isAuthorizedCompany && route === '/empresa/estoque' && <CompanyInventory />}
           {isAuthorizedCompany && route === '/empresa/promocoes' && <CompanyPromotions />}
+          {isAuthorizedCompany && route === '/empresa/fidelidade' && <CompanyLoyalty />}
           {isAuthorizedCompany && route === '/empresa/perfil' && <CompanyProfile />}
 
           {!isCheckout &&

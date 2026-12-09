@@ -98,7 +98,6 @@ const campi = [
 ]
 
 export function WireframeLayout({
-  company,
   query,
   setQuery,
   count,

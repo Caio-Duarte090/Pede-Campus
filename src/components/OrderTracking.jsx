@@ -1,9 +1,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import PickupCode from "./PickupCode";
+import BrandLogo from "./BrandLogo.jsx";
 import { buscarPedido } from "../services/api";
 
-function OrderTracking() {
+function OrderTracking({ orderId }) {
     const [pedido, setPedido] = useState(null);
     const [erro, setErro] = useState("");
     const [aviso, setAviso] = useState("");
@@ -11,7 +12,7 @@ function OrderTracking() {
 
     const statusAnterior = useRef("");
 
-    const pedidoId = sessionStorage.getItem("ultimoPedidoId");
+    const pedidoId = orderId || sessionStorage.getItem("ultimoPedidoId");
 
     useEffect(() => {
         let ativo = true;
@@ -28,7 +29,7 @@ function OrderTracking() {
 
                 if (!ativo) return;
 
-                const statusAtual = dados.preparationStatus || dados.status;
+                const statusAtual = dados.status === "concluido" ? "concluido" : dados.preparationStatus || dados.status;
 
                 if (
                     statusAnterior.current !== "" &&
@@ -44,18 +45,6 @@ function OrderTracking() {
                 setPedido(dados);
                 setErro("");
 
-                try {
-                    const savedOrders = JSON.parse(localStorage.getItem("pedeCampusPedidos") || "[]");
-                    if (Array.isArray(savedOrders)) {
-                        localStorage.setItem("pedeCampusPedidos", JSON.stringify(
-                            savedOrders.map((item) => String(item.orderId) === String(dados.orderId)
-                                ? { ...item, ...dados, status: dados.status || statusAtual }
-                                : item)
-                        ));
-                    }
-                } catch {
-                    // O acompanhamento continua funcionando mesmo sem armazenamento local.
-                }
             } catch (error) {
                 if (ativo) {
                     setErro(
@@ -121,16 +110,25 @@ function OrderTracking() {
             status: "pronto",
             titulo: "Pronto para retirada",
             descricao: "Seu pedido está disponível no balcão."
+        },
+        {
+            status: "concluido",
+            titulo: "Retirada confirmada",
+            descricao: "O estabelecimento confirmou a entrega."
         }
     ];
 
-    const statusAtual = pedido.preparationStatus || pedido.status;
+    const statusAtual = pedido.status === "concluido" ? "concluido" : pedido.preparationStatus || pedido.status;
+    const estornado = pedido.paymentStatus === "estornado";
+    const aguardandoPagamento = pedido.status === "aguardando_pagamento" && pedido.paymentStatus !== "aprovado";
+    const podeRetomar = aguardandoPagamento && ["pendente", "vencido"].includes(pedido.paymentStatus)
+        && ["pix", "cartao"].includes(pedido.paymentMethod);
 
     const cancelado =
         ["cancelado", "canceled", "cancelled"].includes(String(pedido.status).toLowerCase()) ||
         ["cancelado", "canceled", "cancelled"].includes(String(statusAtual).toLowerCase());
 
-    const indiceAtual = etapas.findIndex(
+    const indiceAtual = aguardandoPagamento || estornado ? -1 : etapas.findIndex(
         (etapa) => etapa.status === statusAtual
     );
 
@@ -138,6 +136,12 @@ function OrderTracking() {
 
     if (cancelado) {
         mensagemStatus = "Seu pedido foi cancelado.";
+    } else if (estornado) {
+        mensagemStatus = "O pagamento deste pedido foi estornado.";
+    } else if (statusAtual === "concluido") {
+        mensagemStatus = "A retirada foi confirmada pelo estabelecimento.";
+    } else if (aguardandoPagamento) {
+        mensagemStatus = "O pedido aguarda confirmação do pagamento.";
     } else if (statusAtual === "pronto") {
         mensagemStatus = "Seu pedido está pronto! Já pode realizar a retirada.";
     } else if (statusAtual === "em_preparo") {
@@ -150,8 +154,9 @@ function OrderTracking() {
 
     return (
         <main className="main-content">
+            <a className="app-brand" href="#/" aria-label="PedeCampus"><BrandLogo /></a>
 
-            {aviso && statusAtual === "pronto" && (
+            {aviso && statusAtual === "pronto" && !estornado && (
                 <div className="order-notification">
                     <strong>🎉 Pedido pronto!</strong>
                     <p>{aviso}</p>
@@ -172,6 +177,7 @@ function OrderTracking() {
 
                 <h1>Acompanhe seu pedido</h1>
                 <p>{mensagemStatus}</p>
+                {podeRetomar && <a className="back-button" href={'#/checkout/asaas/' + pedido.orderId}>Retomar pagamento de teste</a>}
             </div>
 
             <div className="order-panels">
@@ -192,6 +198,12 @@ function OrderTracking() {
                             <strong>
                                 {cancelado
                                     ? "Pedido cancelado"
+                                    : estornado
+                                    ? "Pagamento estornado"
+                                    : statusAtual === "concluido"
+                                    ? "Retirada confirmada"
+                                    : aguardandoPagamento
+                                    ? "Aguardando pagamento"
                                     : statusAtual === "pronto"
                                     ? "Pronto para retirada!"
                                     : statusAtual === "em_preparo"

@@ -1,4 +1,4 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool.js';
@@ -63,7 +63,7 @@ router.post('/clientes', async (request, response) => {
 
   try {
     const existente = await pool.query(
-      'SELECT id_cliente FROM CLIENTE WHERE LOWER(email) = $1 LIMIT 1',
+      'SELECT id_cliente FROM CLIENTE WHERE LOWER(TRIM(email)) = $1 LIMIT 1',
       [emailNormalizado]
     );
 
@@ -96,6 +96,10 @@ router.post('/clientes', async (request, response) => {
       return;
     }
 
+    if (error.code === '23505') {
+      response.status(409).json({ erro: 'Este e-mail já está cadastrado.' });
+      return;
+    }
     console.error('Customer registration failed');
     response.status(500).json({ erro: 'Não foi possível criar a conta.' });
   }
@@ -122,7 +126,7 @@ router.post('/login', async (request, response) => {
       SELECT id_cliente, nome, senha, email, telefone,
              FK_CAMPUS_id_campus AS fk_campus_id_campus
       FROM CLIENTE
-      WHERE LOWER(email) = $1
+      WHERE LOWER(TRIM(email)) = $1
       LIMIT 1
     `, [email.trim().toLowerCase()]);
 
