@@ -5,7 +5,8 @@ import BrandLogo from '../../components/BrandLogo.jsx'
 
 const API_URL = '/api'
 
-export default function Login({ tipoInicial = 'cliente' }) {
+export default function Login({ tipoInicial = 'cliente', onCustomerLogin, onCancel }) {
+  const checkoutLogin = Boolean(onCustomerLogin)
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [tipoConta, setTipoConta] = useState(tipoInicial)
@@ -56,7 +57,8 @@ export default function Login({ tipoInicial = 'cliente' }) {
           'pedeCampusCliente',
           JSON.stringify(dados.cliente)
         )
-        window.location.hash = '/'
+        if (checkoutLogin) await onCustomerLogin()
+        else window.location.hash = '/'
       }
     } catch (erro) {
       console.error('Erro ao fazer login:', erro)
@@ -105,11 +107,11 @@ export default function Login({ tipoInicial = 'cliente' }) {
           <h2>Entre na sua conta</h2>
 
           <p className="instrucao">
-            Escolha seu tipo de acesso e informe seus dados.
+            {checkoutLogin ? 'Entre como cliente para continuar o pagamento. Seu carrinho está guardado.' : 'Escolha seu tipo de acesso e informe seus dados.'}
           </p>
 
           <form onSubmit={handleSubmit}>
-            <div className="campo-grupo">
+            {!checkoutLogin && <div className="campo-grupo">
               <label htmlFor="tipo-conta">Tipo de acesso</label>
               <select
                 id="tipo-conta"
@@ -119,7 +121,7 @@ export default function Login({ tipoInicial = 'cliente' }) {
                 <option value="cliente">Cliente</option>
                 <option value="empresa">Empresa</option>
               </select>
-            </div>
+            </div>}
 
             <div className="campo-grupo">
               <label htmlFor="login-email">E-mail</label>
@@ -165,11 +167,18 @@ export default function Login({ tipoInicial = 'cliente' }) {
             </p>
           )}
 
+          {checkoutLogin && (
+            <button type="button" className="btn-empresa" onClick={onCancel} disabled={carregando}>
+              Voltar ao pagamento
+            </button>
+          )}
+
           <p className="texto-cadastro">
             Ainda não possui uma conta?{' '}
             <a href="#/cadastro">Cadastre-se</a>
           </p>
 
+          {!checkoutLogin && <>
           <hr className="divisor" />
 
           <div className="area-empresa">
@@ -180,6 +189,7 @@ export default function Login({ tipoInicial = 'cliente' }) {
               <span>&gt;</span>
             </a>
           </div>
+          </>}
         </div>
       </main>
     </div>
