@@ -7,7 +7,7 @@
 
 .company-inventory-row {
   display: grid;
-  grid-template-columns: minmax(9rem, 1fr) minmax(9rem, 10rem) minmax(9rem, 10rem) auto;
+  grid-template-columns: minmax(9rem, 1fr) minmax(13rem, 14rem) minmax(9rem, 10rem) auto;
   gap: 12px;
   align-items: end;
   padding: 16px 0;
@@ -35,13 +35,28 @@
 }
 .company-stock-stepper {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
-  gap: 4px;
+  grid-template-columns: 40px minmax(7rem, 1fr) 40px;
+  align-items: center;
+  gap: 6px;
 }
-.company-stock-stepper input { text-align: center; appearance: textfield; }
-.company-stock-stepper input::-webkit-inner-spin-button { appearance: none; }
-.company-stock-stepper button {
+.company-stock-stepper input {
   height: 40px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.company-stock-stepper input::-webkit-inner-spin-button,
+.company-stock-stepper input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+.company-stock-stepper button {
+  display: grid;
+  height: 40px;
+  place-items: center;
+  padding: 0;
   border-radius: 8px;
   border: 1px solid #e1d6e8;
   background: #f5eff8;
@@ -56,25 +71,17 @@
 .company-inventory-row > p { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 930px) {
   .company-inventory-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 1fr);
   }
   .company-inventory-name { grid-column: 1 / -1; }
 }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .company-inventory-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .company-inventory-row .company-inventory-field,
   .company-inventory-row .company-primary {
     grid-column: 1;
-  }
-  .company-stock-stepper {
-    grid-template-columns: 36px minmax(4rem, 1fr) 36px;
-  }
-  .company-stock-stepper input {
-    min-width: 4rem;
-    padding-left: 4px;
-    padding-right: 4px;
   }
   .company-inventory-row .company-primary { grid-column: 1 / -1; }
 }
