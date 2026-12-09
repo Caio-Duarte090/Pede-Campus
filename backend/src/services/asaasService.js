@@ -210,14 +210,46 @@ export async function createAsaasCheckout({ customerId, orderId, method, cpfCnpj
     }
   }
 
+  return loadAsaasPaymentDetails({ orderId, customerId, charge, method });
+}
+
+async function loadAsaasPaymentDetails({ orderId, customerId, charge, method }) {
   const result = await saveCharge(orderId, customerId, charge);
-  if (['aprovado', 'estornado', 'cancelado'].includes(result.status)) return result;
+  if (result.status !== 'pendente') return result;
+
   if (method === 'pix') {
-    result.pix = await asaasRequest('/payments/' + encodeURIComponent(charge.id) + '/pixQrCode');
-  } else if (!result.invoiceUrl) {
-    throw new AsaasError(502, 'O Asaas não disponibilizou o link de cartão em Sandbox.');
+    const qr = await asaasRequest('/payments/' + encodeURIComponent(charge.id) + '/pixQrCode');
+    const encodedImage = typeof qr?.encodedImage === 'string' ? qr.encodedImage.trim() : '';
+    const payload = typeof qr?.payload === 'string' ? qr.payload.trim() : '';
+    if (!encodedImage.startsWith('iVBORw0KGgo') || !/^000201[\s\S]+6304[0-9a-f]{4}$/i.test(payload)) {
+      throw new AsaasError(502, 'O Asaas ainda não disponibilizou o QR Code e o Pix Copia e Cola. Consulte a cobrança novamente.');
+    }
+    return { ...result, pix: { encodedImage, payload } };
   }
+
+  if (!result.invoiceUrl) throw new AsaasError(502, 'O Asaas não disponibilizou o link de cartão em Sandbox.');
   return result;
+}
+
+export async function getExistingAsaasCheckout({ customerId, orderId }) {
+  if (!isAsaasSandboxEnabled()) throw new AsaasError(503, 'O pagamento de teste está indisponível no momento.');
+
+  const { rows: [order] } = await pool.query(orderSnapshot, [orderId, customerId]);
+  if (!order || !methods.has(order.forma_pagamento)) throw new AsaasError(404, 'Cobrança não encontrada.');
+  if (!['aguardando_pagamento', 'pendente'].includes(order.status) || order.status_pagamento !== 'pendente') {
+    return { provider: 'asaas', status: order.status_pagamento };
+  }
+
+  if (!paymentIdPattern.test(order.asaas_payment_id || '')) {
+    return {
+      provider: 'asaas',
+      status: order.status_pagamento,
+      requiresDocument: !order.asaas_customer_id && !order.asaas_checkout_attempted_at,
+    };
+  }
+
+  const charge = await asaasRequest('/payments/' + encodeURIComponent(order.asaas_payment_id));
+  return loadAsaasPaymentDetails({ orderId, customerId, charge, method: order.forma_pagamento });
 }
 
 export async function reconcileAsaasOrderPayment({ orderId, customerId = null, paymentId = null }) {

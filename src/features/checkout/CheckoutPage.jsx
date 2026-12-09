@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import { useCart } from '../cart/useCart.js'
-import { cancelOrder, createAsaasPayment, createMercadoPagoPayment, createOrder, getOrder, getPaymentConfig, syncMercadoPagoPayment } from './checkoutApi.js'
+import { cancelOrder, createAsaasPayment, createMercadoPagoPayment, createOrder, getAsaasPayment, getOrder, getPaymentConfig, syncMercadoPagoPayment } from './checkoutApi.js'
 import { formatBRL, makeOrderPayload, orderErrorMessage, reviewCart } from './checkoutModel.js'
 import CheckoutSummary from './CheckoutSummary.jsx'
 import './checkout.css'
@@ -29,6 +29,9 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
   const [order, setOrder] = useState(null)
   const [paymentInfo, setPaymentInfo] = useState(null)
   const [paymentError, setPaymentError] = useState('')
+  const [copyMessage, setCopyMessage] = useState('')
+  const [needsDocument, setNeedsDocument] = useState(true)
+  const pixCodeField = useRef(null)
   const [cpfCnpj, setCpfCnpj] = useState('')
   const [pending, setPending] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('pix')
@@ -41,8 +44,11 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
   const [cancelError, setCancelError] = useState('')
   const idempotencyRef = useRef({ signature: '', key: '' })
 
-  const [paymentReturn] = useState(() => resumeAsaasOrder ? { orderId: resumeAsaasOrder, paymentId: null } : getPaymentReturn())
-  const [returnLoading, setReturnLoading] = useState(Boolean(paymentReturn))
+  const createdAsaasOrder = useRef(null)
+  const [redirectReturn] = useState(getPaymentReturn)
+  const returnedOrderId = resumeAsaasOrder || redirectReturn?.orderId
+  const returnedPaymentId = resumeAsaasOrder ? null : redirectReturn?.paymentId
+  const [returnLoading, setReturnLoading] = useState(Boolean(returnedOrderId))
   const [returnError, setReturnError] = useState('')
   const [returnStatus, setReturnStatus] = useState(null)
   const [syncVersion, setSyncVersion] = useState(0)
@@ -60,16 +66,36 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
   }, [cart.companyId])
 
   useEffect(() => {
-    if (!paymentReturn) return
+    if (!returnedOrderId || createdAsaasOrder.current === returnedOrderId) return
     const controller = new AbortController()
 
     async function restoreOrder() {
-      const { orderId, paymentId } = paymentReturn
+      const orderId = returnedOrderId
+      const paymentId = returnedPaymentId
       try {
         const current = await getOrder(orderId, controller.signal)
         if (controller.signal.aborted) return
         setOrder(current)
+        setPaymentInfo(null)
+        setPaymentError('')
+        setCopyMessage('')
         sessionStorage.setItem('ultimoPedidoId', String(current.orderId))
+
+        if (['pix', 'cartao'].includes(current.paymentMethod) && current.paymentStatus === 'pendente') {
+          try {
+            const payment = await getAsaasPayment(orderId, controller.signal)
+            if (controller.signal.aborted) return
+            setNeedsDocument(payment.requiresDocument === true)
+            if (payment.status === 'pendente' && (payment.pix || payment.invoiceUrl)) setPaymentInfo(payment)
+            if (payment.status !== current.paymentStatus) {
+              const refreshed = await getOrder(orderId, controller.signal)
+              if (!controller.signal.aborted) setOrder(refreshed)
+            }
+          } catch (cause) {
+            if (!controller.signal.aborted) setPaymentError(cause.message)
+          }
+          return
+        }
 
         if (current.paymentMethod === 'mercado_pago' && paymentId && current.paymentStatus !== 'aprovado') {
           const result = await syncMercadoPagoPayment(orderId, paymentId, controller.signal)
@@ -91,7 +117,7 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
 
     restoreOrder()
     return () => controller.abort()
-  }, [paymentReturn, syncVersion])
+  }, [returnedOrderId, returnedPaymentId, syncVersion])
   useEffect(() => {
     if (!storeId) return
     fetch(`/api/estabelecimentos/${storeId}/promocoes`).then(r => r.ok ? r.json() : []).then(data => setPromotions(Array.isArray(data) ? data : [])).catch(() => setPromotions([]))
@@ -130,7 +156,9 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
     }
 
     const payment = await createAsaasPayment(orderId, method, cpfCnpj)
-    setPaymentInfo(payment)
+    setNeedsDocument(false)
+    setCopyMessage('')
+    setPaymentInfo(payment.status === 'pendente' && (payment.pix || payment.invoiceUrl) ? payment : null)
   }
 
   const submitOrder = async () => {
@@ -158,6 +186,10 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
       }
 
       sessionStorage.setItem('ultimoPedidoId', String(created.orderId))
+      if (chosenMethod !== 'mercado_pago') {
+        createdAsaasOrder.current = String(created.orderId)
+        window.history.replaceState(window.history.state, '', '#/checkout/asaas/' + created.orderId)
+      }
       setOrder({ ...created, paymentMethod: created.paymentMethod || chosenMethod })
       clearCart()
       try {
@@ -183,6 +215,19 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
     } finally { setPending(false) }
   }
 
+  async function copyPixCode() {
+    const payload = paymentInfo?.pix?.payload
+    if (!payload) return
+    try {
+      await navigator.clipboard.writeText(payload)
+      setCopyMessage('Código Pix copiado.')
+    } catch {
+      pixCodeField.current?.focus()
+      pixCodeField.current?.select()
+      setCopyMessage('Código selecionado. Use a opção Copiar do seu dispositivo.')
+    }
+  }
+
   const confirmCancel = async () => {
     if (!order?.orderId || pending) return
     setPending(true)
@@ -200,12 +245,12 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
     }
   }
 
-  const backToStore = () => onBack(storeId, false)
+  const backToStore = () => onBack(order?.companyId || storeId, false)
   const backToCart = () => onBack(storeId, true)
   const isCanceled = isCanceledOrder(order)
   const canCancel = ['pending', 'awaiting_payment', 'aguardando_pagamento'].includes(String(order?.status).toLowerCase())
   const isMercadoPagoOrder = order?.paymentMethod === 'mercado_pago'
-  const checkingPayment = Boolean(paymentReturn?.paymentId) && returnStatus !== 'recusado'
+  const checkingPayment = Boolean(returnedPaymentId) && returnStatus !== 'recusado'
   const actionMercadoPago = checkingPayment ? () => {
     setReturnError('')
     setPaymentError('')
@@ -253,29 +298,30 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
               </div>
             </section>
           )}
-          {!isMercadoPagoOrder && !isCanceled && canCancel && <section className="checkout__payment checkout__payment--confirmation" aria-live="polite">
+          {!isMercadoPagoOrder && !isCanceled && canCancel && order.paymentStatus === 'pendente' && <section className="checkout__payment checkout__payment--confirmation" aria-live="polite">
             <span aria-hidden="true">✓</span>
             <div><strong>{order.paymentMethod === 'cartao' ? 'Pagamento com cartão' : 'Pagamento via Pix'}</strong><br />
               {paymentInfo?.pix?.encodedImage ? <div className="asaas-pix-payment">
-                <p>QR Code de demonstração. A confirmação é feita no painel Asaas Sandbox, sem usar um aplicativo bancário.</p>
+                <p>QR Code emitido pelo Asaas Sandbox para este pedido de teste.</p>
                 <img className="asaas-pix-qr" src={`data:image/png;base64,${paymentInfo.pix.encodedImage}`} alt="QR Code Pix para pagamento" />
-                <label htmlFor="asaas-pix-copy">Pix copia e cola</label>
-                <textarea id="asaas-pix-copy" readOnly value={paymentInfo.pix.payload || ''} rows={3} />
-                <button type="button" className="checkout__button checkout__button--secondary" onClick={() => navigator.clipboard?.writeText(paymentInfo.pix.payload || '')}>Copiar código Pix</button>
+                <label htmlFor="asaas-pix-copy">Pix Copia e Cola</label>
+                <textarea id="asaas-pix-copy" ref={pixCodeField} readOnly value={paymentInfo.pix.payload} rows={3} />
+                <button type="button" className="checkout__button checkout__button--secondary" onClick={copyPixCode}>Copiar código Pix</button>
+                {copyMessage && <p role="status">{copyMessage}</p>}
                 <small>Esta tela consulta automaticamente o status do pagamento. Após a confirmação, o código de retirada será exibido.</small>
-              </div> : paymentInfo?.invoiceUrl ? <div className="asaas-card-payment">
+              </div> : order.paymentMethod === 'cartao' && paymentInfo?.invoiceUrl ? <div className="asaas-card-payment">
                 <p>Use um cartão de teste na página do Asaas Sandbox.</p>
                 <a className="checkout__button" href={paymentInfo.invoiceUrl} target="_blank" rel="noreferrer">Abrir cartão de teste</a>
-              </div> : <p>Pedido registrado. Aguardando os dados do pagamento de teste.</p>}
+              </div> : <p>{pending || returnLoading ? 'Buscando os dados do pagamento.' : 'Pedido registrado. Consulte a cobrança para continuar.'}</p>}
               {paymentError && <p className="checkout__error" role="alert">{paymentError}</p>}
-              {!paymentInfo && paymentReturn && (
+              {!paymentInfo && !returnLoading && !pending && needsDocument && (
                 <label className="asaas-cpf-field">
                   CPF ou CNPJ de teste
                   <input type="text" inputMode="numeric" autoComplete="off" maxLength={18}
                     value={cpfCnpj} onChange={event => setCpfCnpj(event.target.value)} disabled={pending} />
                 </label>
               )}
-              {!paymentInfo && <button type="button" className="checkout__button checkout__button--secondary" disabled={pending} onClick={retryPayment}>{pending ? 'Gerando cobrança…' : 'Tentar gerar pagamento novamente'}</button>}
+              {!paymentInfo && <button type="button" className="checkout__button checkout__button--secondary" disabled={pending || returnLoading || (needsDocument && ![11, 14].includes(cpfCnpj.replace(/\D/g, '').length))} onClick={retryPayment}>{pending || returnLoading ? 'Buscando cobrança…' : order.paymentMethod === 'pix' ? 'Consultar QR Code Pix' : 'Consultar pagamento com cartão'}</button>}
             </div>
           </section>}
           {!isCanceled && canCancel && (
@@ -297,7 +343,7 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
             }}
           >Acompanhar pedido</button>
         </section>
-      ) : paymentReturn ? (
+      ) : returnedOrderId ? (
         <section className="checkout__empty"><a className="checkout__button" href="#/pedidos">Ver meus pedidos</a></section>
       ) : cart.status === 'empty' ? (
         <section className="checkout__empty" role="status"><h2>Seu carrinho está vazio</h2><p>Adicione itens antes de finalizar o pedido.</p><button className="checkout__button checkout__button--secondary" onClick={backToStore} type="button">Voltar à loja</button></section>
@@ -331,7 +377,7 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
               <input id="asaas-cpf-cnpj" type="text" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="Digite somente números ou com pontuação" value={cpfCnpj} disabled={pending} onChange={(event) => setCpfCnpj(event.target.value)} />
               <small>Use um CPF/CNPJ de teste aceito pelo ambiente Sandbox. Nenhuma cobrança real será feita.</small>
             </div>
-            <p className="checkout__payment-hint"><span className="checkout__method-icon" aria-hidden="true">{paymentMethod === 'pix' ? 'P' : 'C'}</span><span>{paymentMethod === 'pix' ? 'Ao confirmar, será gerado um QR Code Pix pelo Asaas.' : 'Ao confirmar, você será direcionado ao ambiente seguro do Asaas para cadastrar o cartão e pagar.'}</span></p>
+            <p className="checkout__payment-hint"><span className="checkout__method-icon" aria-hidden="true">{paymentMethod === 'pix' ? 'P' : 'C'}</span><span>{paymentMethod === 'pix' ? 'Gere o QR Code e o código Pix Copia e Cola pelo Asaas.' : 'Ao confirmar, você será direcionado ao ambiente seguro do Asaas para cadastrar o cartão e pagar.'}</span></p>
             </>}
             {paymentConfig && !paymentConfig.enabled && <p className="checkout__error" role="alert">Pagamento indisponível. A loja ainda precisa configurar o provedor.</p>}
           </section>
@@ -348,7 +394,7 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
               </li>)}
             </ul>
             {error && <p className="checkout__error" role="alert">{error}</p>}
-            <div className="checkout__actions"><button type="button" className="checkout__button checkout__button--secondary" onClick={backToCart}>Voltar ao carrinho</button><button type="button" className="checkout__button" disabled={!cart.canSubmit || pending || !canPay} onClick={submitOrder}>{pending ? 'Confirmando…' : isMercadoPago ? 'Ir para o Mercado Pago' : 'Confirmar pedido'}</button></div>
+            <div className="checkout__actions"><button type="button" className="checkout__button checkout__button--secondary" onClick={backToCart}>Voltar ao carrinho</button><button type="button" className="checkout__button" disabled={!cart.canSubmit || pending || !canPay} onClick={submitOrder}>{pending ? 'Confirmando…' : isMercadoPago ? 'Ir para o Mercado Pago' : paymentMethod === 'pix' ? 'Gerar Pix' : 'Confirmar pedido'}</button></div>
             {pending && <p className="checkout__loading" role="status">Enviando seu pedido com segurança…</p>}
             <p className="checkout__secure-note">Ao enviar, o servidor valida novamente o preço e o estoque.</p>
           </section>

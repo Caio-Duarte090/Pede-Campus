@@ -166,7 +166,7 @@ function AppContent() {
       {!isCustomer && !isTracking && (!isCompany || isAuthorizedCompany) && (
         <div className="app-main">
           {isCheckout && (
-            <CheckoutPage key={asaasOrderId || 'checkout'} onBack={returnFromPayment} resumeAsaasOrder={asaasOrderId} />
+            <CheckoutPage onBack={returnFromPayment} resumeAsaasOrder={asaasOrderId} />
           )}
 
           {isLogin && <Login key={route} tipoInicial={route === '/login-empresa' ? 'empresa' : 'cliente'} />}

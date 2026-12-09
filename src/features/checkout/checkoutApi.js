@@ -65,6 +65,10 @@ export function createAsaasPayment(orderId, paymentMethod, cpfCnpj) {
   })
 }
 
+export function getAsaasPayment(orderId, signal) {
+  return requestJson(`/api/pagamentos/pedidos/${encodeURIComponent(orderId)}/asaas`, { signal });
+}
+
 export function getOrder(orderId, signal) {
   return requestJson(`/api/pedidos/${encodeURIComponent(orderId)}`, { signal });
 }
