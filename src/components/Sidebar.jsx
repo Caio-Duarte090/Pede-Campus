@@ -1,42 +1,38 @@
 
+import BrandLogo from './BrandLogo.jsx'
+
 function Sidebar() {
     return (
         <aside className="sidebar">
 
             {/* LOGO OFICIAL */}
-            <div className="logo">
-                <img
-                    src="/logo-pedecampus.png"
-                    alt="PedeCampus"
-                    className="logo-image"
-                />
-            </div>
+            <a className="logo" href="#/" aria-label="PedeCampus"><BrandLogo /></a>
 
             {/* MENU LATERAL */}
             <nav className="menu">
 
-                <a href="/painel" className="menu-item">
+                <a href="#/painel" className="menu-item">
                     <img src="/icons/painel.svg" alt="" />
                     <span className="menu-label">Meu painel</span>
                 </a>
 
-                <a href="/inicio" className="menu-item">
+                <a href="#/" className="menu-item">
                     <img src="/icons/inicio.svg" alt="" />
                     <span className="menu-label">Início</span>
                 </a>
 
-                <a href="/pedidos" className="menu-item active">
+                <a href="#/pedidos" className="menu-item active">
                     <img src="/icons/pedidos.svg" alt="" />
                     <span className="menu-label">Meus pedidos</span>
                     <span className="notification"></span>
                 </a>
 
-                <a href="/selos" className="menu-item">
+                <a href="#/selos" className="menu-item">
                     <img src="/icons/selos.svg" alt="" />
                     <span className="menu-label">Meus selos</span>
                 </a>
 
-                <a href="/perfil" className="menu-item">
+                <a href="#/perfil" className="menu-item">
                     <img src="/icons/perfil.svg" alt="" />
                     <span className="menu-label">Meu perfil</span>
                 </a>

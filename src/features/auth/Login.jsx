@@ -1,6 +1,7 @@
 
 import './auth.css'
 import { useState } from 'react'
+import BrandLogo from '../../components/BrandLogo.jsx'
 
 const API_URL = '/api'
 
@@ -68,10 +69,7 @@ export default function Login({ tipoInicial = 'cliente' }) {
   return (
     <div className="auth-login">
       <aside className="banner-lateral">
-        <div className="logo">
-          <span className="logo-icone">P</span>
-          <span className="logo-texto">PedeCampus</span>
-        </div>
+        <div className="logo"><BrandLogo /></div>
 
         <div className="banner-conteudo">
           <span className="badge-destaque">SEM FILA, SEM ATRASO</span>

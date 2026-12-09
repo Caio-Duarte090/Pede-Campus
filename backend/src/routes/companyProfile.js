@@ -72,7 +72,7 @@ router.patch('/', requireCompany, async (request, response) => {
     if (!rows.length) return response.status(404).json({ error: 'Empresa não encontrada.' });
     response.json({ message: 'Dados da empresa atualizados.', empresa: serialize(rows[0]) });
   } catch (error) {
-    if (error?.code === '23505') return response.status(409).json({ error: 'Este e-mail já está sendo usado por outra empresa.' });
+    if (error?.code === '23505') return response.status(409).json({ error: 'Este e-mail ou CNPJ já está sendo usado por outra empresa.' });
     console.error('Company profile update failed');
     response.status(500).json({ error: 'Não foi possível atualizar os dados da empresa.' });
   }

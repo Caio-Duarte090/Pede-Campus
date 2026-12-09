@@ -65,6 +65,27 @@ export function createAsaasPayment(orderId, paymentMethod, cpfCnpj) {
   })
 }
 
-export function getOrder(orderId) {
-  return requestJson(`/api/pedidos/${encodeURIComponent(orderId)}`);
+export function getOrder(orderId, signal) {
+  return requestJson(`/api/pedidos/${encodeURIComponent(orderId)}`, { signal });
+}
+
+export function getPaymentConfig(companyId, signal) {
+  const query = companyId ? '?companyId=' + encodeURIComponent(companyId) : ''
+  return requestJson('/api/pagamentos/config' + query, { signal })
+}
+
+export function createMercadoPagoPayment(orderId) {
+  return requestJson(`/api/pagamentos/pedidos/${encodeURIComponent(orderId)}/mercado-pago`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+export function syncMercadoPagoPayment(orderId, paymentId, signal) {
+  return requestJson(`/api/pagamentos/pedidos/${encodeURIComponent(orderId)}/mercado-pago/sincronizar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paymentId }),
+    signal,
+  })
 }

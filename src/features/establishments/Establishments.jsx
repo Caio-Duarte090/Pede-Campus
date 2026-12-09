@@ -7,50 +7,32 @@ import './establishments.css'
 
 const days = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab']
 
-const scheduleClock = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo',
-  weekday: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
+const campusClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Sao_Paulo', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
 })
+const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function openingLabel(hours) {
   const normalized = hours?.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
-  const schedule = normalized?.match(
-    /^(dom|seg|ter|qua|qui|sex|sab)\s*(?:-\s*(dom|seg|ter|qua|qui|sex|sab))?\s+(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/
-  )
-
-  if (!schedule) return hours ? 'HORÁRIO INFORMADO' : ''
-
-  const [, firstDay, lastDay = firstDay, startHour, startMinute, endHour, endMinute] = schedule
-
-  if (+startHour > 23 || +endHour > 23 || +startMinute > 59 || +endMinute > 59) {
-    return 'HORÁRIO INFORMADO'
+  const match = normalized?.match(/^(?:(dom|seg|ter|qua|qui|sex|sab)\s*(?:-\s*(dom|seg|ter|qua|qui|sex|sab))?\s+)?(\d{1,2}):(\d{2})\s*(?:-|as)\s*(\d{1,2}):(\d{2})$/)
+  if (!match) return hours ? 'HORÁRIO INFORMADO' : ''
+  const [, firstDay, lastDay = firstDay, sh, sm, eh, em] = match
+  const start = Number(sh) * 60 + Number(sm)
+  const end = Number(eh) * 60 + Number(em)
+  if (Number(sh) > 23 || Number(eh) > 23 || Number(sm) > 59 || Number(em) > 59) return 'HORÁRIO INFORMADO'
+  const now = Object.fromEntries(campusClock.formatToParts(new Date()).map(({ type, value }) => [type, value]))
+  const day = weekdays.indexOf(now.weekday)
+  const minute = Number(now.hour) * 60 + Number(now.minute)
+  const inRange = candidate => {
+    if (!firstDay) return true
+    const first = days.indexOf(firstDay)
+    const last = days.indexOf(lastDay)
+    return (candidate - first + 7) % 7 <= (last - first + 7) % 7
   }
-
-  const startTime = +startHour * 60 + +startMinute
-  const endTime = +endHour * 60 + +endMinute
-
-  if (startTime >= endTime) return 'HORÁRIO INFORMADO'
-
-  const parts = Object.fromEntries(
-    scheduleClock.formatToParts(new Date()).map(({ type, value }) => [type, value])
-  )
-
-  const day = days.indexOf(
-    parts.weekday.normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3)
-  )
-
-  const first = days.indexOf(firstDay)
-  const last = days.indexOf(lastDay)
-  const inDays = (day - first + 7) % 7 <= (last - first + 7) % 7
-  const minute = +parts.hour * 60 + +parts.minute
-
-  return inDays && minute >= startTime && minute < endTime
-    ? 'ABERTO'
-    : 'FECHADO'
+  const open = start <= end
+    ? inRange(day) && minute >= start && minute < end
+    : (inRange(day) && minute >= start) || (inRange((day + 6) % 7) && minute < end)
+  return open ? 'ABERTO' : 'FECHADO'
 }
 
 function useEstablishments(path, list = false) {

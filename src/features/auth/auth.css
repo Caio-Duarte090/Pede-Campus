@@ -1,4 +1,4 @@
-﻿.auth-login,
+.auth-login,
 .auth-login * {
   box-sizing: border-box;
 }
@@ -36,6 +36,13 @@
   font-size: 20px;
   font-weight: 700;
   color: #ffffff;
+}
+
+.auth-login .logo:has(.brand-logo) {
+  align-self: flex-start;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: white;
 }
 
 .auth-login .logo-icone {

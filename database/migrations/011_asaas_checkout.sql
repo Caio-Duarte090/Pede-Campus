@@ -1,0 +1,7 @@
+BEGIN;
+ALTER TABLE PAGAMENTO
+  ADD COLUMN IF NOT EXISTS asaas_checkout_attempted_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS asaas_external_reference VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS asaas_last_status VARCHAR(40),
+  ADD COLUMN IF NOT EXISTS asaas_check_started_at TIMESTAMPTZ;
+COMMIT;

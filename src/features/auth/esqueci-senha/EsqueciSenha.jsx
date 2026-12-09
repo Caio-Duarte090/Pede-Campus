@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import '../auth.css'
 import './EsqueciSenha.css'
+import BrandLogo from '../../../components/BrandLogo.jsx'
 
 export default function EsqueciSenha() {
   const [email, setEmail] = useState('')
@@ -16,10 +17,7 @@ export default function EsqueciSenha() {
   return (
     <div className="auth-login auth-recuperacao">
       <aside className="banner-lateral">
-        <div className="logo">
-          <span className="logo-icone">P</span>
-          <span className="logo-texto">PedeCampus</span>
-        </div>
+        <div className="logo"><BrandLogo /></div>
 
         <div className="banner-conteudo">
           <span className="badge-destaque">SUA CONTA, COM SEGURANÇA</span>

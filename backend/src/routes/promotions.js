@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
+import { isCalendarDate } from '../services/calendarDate.js';
 const router = Router({ mergeParams: true });
 const validId = value => /^[1-9]\d*$/.test(String(value)) && Number(value) <= 2147483647;
 function companyAccess(req, res) {
@@ -25,7 +26,7 @@ router.post('/', async (req, res) => {
   const id = companyAccess(req, res); if (!id) return;
   const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
   const discount = Number(req.body?.discount); const startDate = req.body?.startDate; const endDate = req.body?.endDate;
-  if (!title || title.length > 100 || !Number.isFinite(discount) || discount <= 0 || discount > 90 || !/^\d{4}-\d{2}-\d{2}$/.test(startDate || '') || !/^\d{4}-\d{2}-\d{2}$/.test(endDate || '') || endDate < startDate) return res.status(400).json({ error: 'Informe nome, desconto e período válidos.' });
+  if (!title || title.length > 100 || !Number.isFinite(discount) || discount <= 0 || discount > 90 || !isCalendarDate(startDate) || !isCalendarDate(endDate) || endDate < startDate) return res.status(400).json({ error: 'Informe nome, desconto e período válidos.' });
   try { const { rows } = await pool.query(`INSERT INTO PROMOCAO (nome, percentual_desconto, data_inicio, data_fim, ativo, FK_ESTABELECIMENTO_id_empresa) VALUES ($1,$2,$3,$4,TRUE,$5) RETURNING id_promocao AS "promotionId", nome AS title, percentual_desconto AS discount, data_inicio AS "startDate", data_fim AS "endDate", ativo AS active`, [title, discount, startDate, endDate, id]); res.status(201).json({...rows[0], discount:Number(rows[0].discount)}); }
   catch { res.status(500).json({ error: 'Não foi possível cadastrar a promoção.' }); }
 });

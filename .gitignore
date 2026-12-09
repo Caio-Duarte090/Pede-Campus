@@ -39,3 +39,9 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Vercel local
+.vercel/
+
+.vercel
+.env*

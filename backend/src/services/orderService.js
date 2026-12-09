@@ -12,6 +12,37 @@ export class OrderError extends Error {
   }
 }
 
+export async function listOrders({ customerId, limit = 30, offset = 0 }) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100 ||
+      !Number.isInteger(offset) || offset < 0 || offset > 100000) {
+    throw new OrderError(400, 'Paginação inválida.');
+  }
+
+  const { rows } = await pool.query(
+    `SELECT (
+              SELECT COALESCE(json_agg(listed ORDER BY "createdAt" DESC NULLS LAST, "orderId" DESC), '[]'::json)
+                FROM (
+                  SELECT p.id_pedido AS "orderId", p.data_hora_pedido AS "createdAt",
+                         COALESCE(p.nome_estabelecimento_snapshot, e.nome) AS "companyName",
+                         CASE WHEN pg.status_pagamento = 'aprovado' AND p.status IS DISTINCT FROM 'cancelado'
+                              THEN p.codigo_retirada END AS "pickupCode",
+                         p.status, pg.status_pagamento AS "paymentStatus", p.status_preparo AS "preparationStatus"
+                    FROM PEDIDO p
+                    LEFT JOIN ESTABELECIMENTO e ON e.id_empresa = p.FK_ESTABELECIMENTO_id_empresa
+                    LEFT JOIN PAGAMENTO pg ON pg.FK_PEDIDO_id_pedido = p.id_pedido
+                   WHERE p.FK_CLIENTE_id_cliente = $1
+                   ORDER BY p.data_hora_pedido DESC NULLS LAST, p.id_pedido DESC
+                   LIMIT $2 OFFSET $3
+                ) listed
+            ) AS orders,
+            COUNT(*)::integer AS total,
+            COUNT(*) FILTER (WHERE status = 'concluido')::integer AS completed
+       FROM PEDIDO WHERE FK_CLIENTE_id_cliente = $1`,
+    [customerId, limit, offset],
+  );
+  return rows[0];
+}
+
 function centsFromDatabase(value) {
   const cents = BigInt(value);
 
@@ -25,7 +56,7 @@ function centsFromDatabase(value) {
 // Formata os dados do pedido.
 // O código de retirada só é disponibilizado após aprovação do pagamento.
 function serializeOrder(row, items) {
-  const pagamentoAprovado = row.paymentStatus === 'aprovado';
+  const pagamentoAprovado = row.paymentStatus === 'aprovado' && row.status !== 'cancelado';
 
   return {
     orderId: row.orderId,
@@ -162,6 +193,7 @@ export async function createOrder({
           nome,
           preco_base AS price,
           qtd_estoque AS stock,
+          ativo AND (data_validade IS NULL OR data_validade >= CURRENT_DATE) AS available,
           FK_ESTABELECIMENTO_id_empresa AS "companyId",
           (preco_base * 100)::bigint::text AS "unitPriceCents"
        FROM PRODUTO
@@ -189,6 +221,7 @@ export async function createOrder({
       }
 
       if (
+        !product.available ||
         !product.nome?.trim() ||
         product.price === null ||
         product.stock === null ||
@@ -334,22 +367,6 @@ export async function createOrder({
     );
 
     await client.query(
-      `INSERT INTO NOTIFICACAO_EMPRESA (
-          FK_ESTABELECIMENTO_id_empresa,
-          FK_PEDIDO_id_pedido,
-          tipo,
-          mensagem
-       )
-       VALUES (
-          $1,
-          $2,
-          'pedido_recebido',
-          'Novo pedido recebido e aguardando preparo'
-       )`,
-      [companyId, orderId],
-    );
-
-    await client.query(
       `INSERT INTO PAGAMENTO (
           forma_pagamento,
           valor,
@@ -478,6 +495,19 @@ export async function cancelOrder({ customerId, orderId }) {
       );
     }
 
+    const activeCheckout = await client.query(
+      `SELECT 1 FROM PAGAMENTO pg
+        WHERE FK_PEDIDO_id_pedido = $1 AND (
+          (forma_pagamento IN ('pix', 'cartao') AND asaas_last_status IS DISTINCT FROM 'DELETED'
+            AND (asaas_payment_id IS NOT NULL OR asaas_checkout_attempted_at IS NOT NULL))
+          OR (forma_pagamento = 'mercado_pago' AND to_jsonb(pg)->>'mercado_pago_preference_attempted_at' IS NOT NULL)
+        )`,
+      [orderId],
+    );
+    if (activeCheckout.rowCount) {
+      throw new OrderError(409, 'Já existe uma cobrança em andamento. Confira o pagamento antes de cancelar.');
+    }
+
     const lines = await client.query(
       `SELECT
           FK_PRODUTO_id_produto AS "productId",
@@ -584,7 +614,7 @@ export function normalizeOrderInput(body) {
     items.length > 100 ||
     typeof idempotencyKey !== 'string' ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey) ||
-    !['pix', 'cartao'].includes(paymentMethod) ||
+    !['pix', 'cartao', 'mercado_pago'].includes(paymentMethod) ||
     !(promotionId === null || (Number.isInteger(promotionId) && promotionId > 0 && promotionId <= MAX_INT))
   ) {
     throw new OrderError(400, 'Invalid request');

@@ -25,7 +25,8 @@ import {
 } from './companyOrdersModel.js'
 import './company-orders.css'
 
-const REFRESH_INTERVAL_MS = 15000
+const REFRESH_INTERVAL_MS = 10000
+const PREPARATION_ACTION = { em_preparo: 'Iniciar preparo', pronto: 'Marcar como pronto', concluido: 'Confirmar retirada' }
 const PAGE_SIZE = 30
 const MAX_OFFSET = 100000
 
@@ -197,7 +198,7 @@ function CompanyOrderQueue() {
         <section className="company-orders__content" aria-busy={loading}>
           {activeView === 'queue' && <>
             <div className="company-orders__section-heading">
-              <div><h2>Fila de preparo</h2><p>Atualização automática a cada 15 segundos.</p></div>
+              <div><h2>Fila de preparo</h2><p>Atualização automática a cada 10 segundos.</p></div>
             </div>
             {orders.length ? <ul className="company-orders__list">{orders.map((order) => {
               const orderId = getOrderId(order)
@@ -207,22 +208,22 @@ function CompanyOrderQueue() {
               return <li key={orderId} className="company-orders__card">
                 <article>
                   <header className="company-orders__card-header">
-                    <div><p className="company-orders__card-kicker">Pedido #{orderId}</p><h3>{order?.pickupCode ?? order?.codigoRetirada ?? order?.codigo_retirada ?? 'Código indisponível'}</h3></div>
+                    <div><p className="company-orders__card-kicker">Pedido #{orderId}</p><h3>{order?.pickupCode ?? order?.codigoRetirada ?? order?.codigo_retirada ?? (status === 'estornado' ? 'Código indisponível' : 'Código após confirmação')}</h3></div>
                     <span className={`company-orders__status company-orders__status--${status}`}>{companyStatusLabel(status)}</span>
                   </header>
-                  <p className="company-orders__time">Recebido em {getOrderDate(order)}</p>
+                  <p className="company-orders__time">Registrado em {getOrderDate(order)}</p>
                   <ul className="company-orders__items" aria-label={`Itens do pedido ${orderId}`}>
                     {getOrderItems(order).map((item, index) => <li key={`${orderId}-${item.productId ?? item.id_produto ?? index}`}><span>{getItemName(item)}</span><strong>× {getItemQuantity(item)}</strong></li>)}
                   </ul>
                   <footer className="company-orders__card-footer">
                     <span>Total <strong>{getOrderTotal(order)}</strong></span>
                     {nextStatus && <button type="button" className="company-orders__action" disabled={pendingAction === actionKey || Boolean(pendingAction)} onClick={() => advanceOrder(order)}>
-                      {pendingAction === actionKey ? 'Salvando…' : nextStatus === 'em_preparo' ? 'Iniciar preparo' : 'Marcar como pronto'}
+                      {pendingAction === actionKey ? 'Salvando…' : PREPARATION_ACTION[nextStatus]}
                     </button>}
                   </footer>
                 </article>
               </li>
-            })}</ul> : <div className="company-orders__empty"><h3>Nenhum pedido na fila</h3><p>Novos pedidos aparecerão aqui assim que forem confirmados.</p></div>}
+            })}</ul> : <div className="company-orders__empty"><h3>Nenhum pedido na fila</h3><p>Os pedidos aparecem aqui assim que são registrados.</p></div>}
             {pageState.orders && <div className="company-orders__load-more"><button type="button" className="company-orders__refresh" disabled={Boolean(loadingMore)} onClick={() => loadMore('orders')}>{loadingMore === 'orders' ? 'Carregando…' : 'Carregar mais pedidos'}</button></div>}
           </>}
 
@@ -247,9 +248,9 @@ function CompanyOrderQueue() {
               const status = getOrderStatus(entry)
               return <li key={entry?.historyId ?? `${orderId ?? 'history'}-${entry?.changedAt ?? entry?.data_hora ?? index}`}>
                 <span className="company-orders__history-mark" aria-hidden="true">✓</span>
-                <div><h3>Pedido #{orderId ?? '—'} · {entry?.pickupCode ?? entry?.codigoRetirada ?? entry?.codigo_retirada ?? 'Código indisponível'}</h3><p>{companyStatusLabel(entry?.newStatus ?? entry?.statusNovo ?? entry?.status_novo ?? status)} · {getOrderDate(entry)}</p></div>
+                <div><h3>Pedido #{orderId ?? '—'} · {entry?.pickupCode ?? entry?.codigoRetirada ?? entry?.codigo_retirada ?? 'Código após confirmação'}</h3><p>{companyStatusLabel(entry?.newStatus ?? entry?.statusNovo ?? entry?.status_novo ?? status)} · {getOrderDate(entry)}</p></div>
               </li>
-            })}</ul> : <div className="company-orders__empty"><h3>O histórico está vazio</h3><p>Pedidos marcados como prontos ficarão registrados aqui.</p></div>}
+            })}</ul> : <div className="company-orders__empty"><h3>O histórico está vazio</h3><p>As atualizações e retiradas ficarão registradas aqui.</p></div>}
             {pageState.history && <div className="company-orders__load-more"><button type="button" className="company-orders__refresh" disabled={Boolean(loadingMore)} onClick={() => loadMore('history')}>{loadingMore === 'history' ? 'Carregando…' : 'Carregar mais registros'}</button></div>}
           </>}
         </section>

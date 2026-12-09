@@ -1,0 +1,8 @@
+**/node_modules
+dist
+.env
+.env.*
+backend/.env*
+work/equipe-ia
+database/seed.sql
+database/seed_cantina_ipe.sql
