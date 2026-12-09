@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool } from '../db/pool.js';
+import { minimumAsaasPixCents, minimumAsaasPixMessage } from './asaasPixPolicy.js';
 
 const sandboxUrl = 'https://api-sandbox.asaas.com/v3';
 const invoiceHosts = new Set(['sandbox.asaas.com', 'sandbox.asaas.com.br']);
@@ -40,7 +41,7 @@ async function asaasRequest(path, body, method = body ? 'POST' : 'GET') {
   }
   if (!response.ok) {
     const message = response.status === 400 || response.status === 422
-      ? 'O Asaas Sandbox recusou os dados da cobrança. Confira o documento de teste e tente novamente.'
+      ? 'O Asaas Sandbox recusou os dados da cobrança de teste. Revise os dados e tente novamente.'
       : 'O Asaas Sandbox não conseguiu processar o pedido.';
     throw new AsaasError(response.status === 400 || response.status === 422 ? 400 : 502, message, response.status);
   }
@@ -169,6 +170,9 @@ export async function createAsaasCheckout({ customerId, orderId, method, cpfCnpj
       throw new AsaasError(409, 'Este pedido não está aguardando pagamento.');
     }
     if (current.asaas_payment_id || current.asaas_checkout_attempted_at) return current;
+    if (method === 'pix' && (readMoney(current.valor_total) ?? 0n) < BigInt(minimumAsaasPixCents)) {
+      throw new AsaasError(422, minimumAsaasPixMessage);
+    }
     if (!current.asaas_customer_id && ![11, 14].includes(document.length)) throw new AsaasError(400, 'Informe um CPF ou CNPJ de teste válido.');
     if ((readMoney(current.valor_total) ?? 0n) <= 0n) throw new AsaasError(409, 'O valor do pedido não pode ser cobrado.');
     const reference = 'pedecampus-pedido-' + orderId + '-' + randomBytes(12).toString('hex');

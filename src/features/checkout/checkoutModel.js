@@ -26,6 +26,7 @@ export function makeOrderPayload(cart, idempotencyKey) {
 
 export function orderErrorMessage(error) {
   if (error?.status === 401) return 'Entre na sua conta para enviar o pedido. Seu carrinho foi preservado.'
+  if (error?.status === 422 && error.message) return error.message
   if (error?.status === 400) return 'Não foi possível validar os dados do pedido. Revise o carrinho e tente novamente.'
   if (error?.status === 404) return 'A loja ou um dos produtos não está mais disponível. Revise seu carrinho.'
   if (error?.status === 409) return 'O estoque ou os dados do pedido mudaram. Revise o carrinho antes de tentar novamente.'

@@ -156,6 +156,10 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
   const selectedPromotion = promotions.find(p => String(p.promotionId) === promotionId)
   const subtotalEstimate = cart.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0)
   const discountEstimate = selectedPromotion ? Math.round(subtotalEstimate * selectedPromotion.discount / 100) : 0
+  const minimumPixCents = paymentConfig?.minimumPixCents ?? 0
+  const pixBelowMinimum = chosenMethod === 'pix' && subtotalEstimate - discountEstimate < minimumPixCents
+  const existingPixBelowMinimum = order?.paymentMethod === 'pix' && order.totalCents < minimumPixCents && !paymentInfo
+  const pixMinimumNotice = `O Pix de teste exige um total mínimo de ${formatBRL(minimumPixCents)} após descontos.`
 
   async function startPayment(orderId, method) {
     if (method === 'mercado_pago') {
@@ -174,7 +178,7 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
   const hasPayerDocument = [11, 14].includes(cpfCnpj.replace(/\D/g, '').length)
 
   const submitOrder = async () => {
-    if (!cart.canSubmit || pending || !paymentConfig?.enabled) return
+    if (!cart.canSubmit || pending || !paymentConfig?.enabled || pixBelowMinimum) return
     if (!hasCustomerSession()) {
       setLoginAction('submit')
       return
@@ -356,15 +360,16 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
                 <p>Use um cartão de teste na página do Asaas Sandbox.</p>
                 <a className="checkout__button" href={paymentInfo.invoiceUrl} target="_blank" rel="noreferrer">Abrir cartão de teste</a>
               </div> : <p>{pending || returnLoading ? 'Buscando os dados do pagamento.' : 'Pedido registrado. Consulte a cobrança para continuar.'}</p>}
-              {paymentError && <p className="checkout__error" role="alert">{paymentError}</p>}
-              {!paymentInfo && !returnLoading && !pending && needsDocument && (
+              {existingPixBelowMinimum && <p className="checkout__error" role="alert">{pixMinimumNotice} Cancele este pedido e volte à loja para ajustar os itens.</p>}
+              {!existingPixBelowMinimum && paymentError && <p className="checkout__error" role="alert">{paymentError}</p>}
+              {!existingPixBelowMinimum && !paymentInfo && !returnLoading && !pending && needsDocument && (
                 <label className="asaas-cpf-field">
                   CPF ou CNPJ de teste
                   <input type="text" inputMode="numeric" autoComplete="off" maxLength={18}
                     value={cpfCnpj} onChange={event => setCpfCnpj(event.target.value)} disabled={pending} />
                 </label>
               )}
-              {!paymentInfo && <button type="button" className="checkout__button checkout__button--secondary" disabled={pending || returnLoading || (needsDocument && ![11, 14].includes(cpfCnpj.replace(/\D/g, '').length))} onClick={retryPayment}>{pending || returnLoading ? 'Buscando cobrança…' : order.paymentMethod === 'pix' ? 'Consultar QR Code Pix' : 'Consultar pagamento com cartão'}</button>}
+              {!existingPixBelowMinimum && !paymentInfo && <button type="button" className="checkout__button checkout__button--secondary" disabled={pending || returnLoading || (needsDocument && ![11, 14].includes(cpfCnpj.replace(/\D/g, '').length))} onClick={retryPayment}>{pending || returnLoading ? 'Buscando cobrança…' : order.paymentMethod === 'pix' ? 'Consultar QR Code Pix' : 'Consultar pagamento com cartão'}</button>}
             </div>
           </section>}
           {!isCanceled && canCancel && (
@@ -439,8 +444,9 @@ function CheckoutPage({ onBack, resumeAsaasOrder }) {
                 <strong className="checkout__subtotal">{formatBRL(item.unitPriceCents * item.quantity)}</strong>
               </li>)}
             </ul>
-            {error && <p className="checkout__error" role="alert">{error}</p>}
-            <div className="checkout__actions"><button type="button" className="checkout__button checkout__button--secondary" onClick={backToCart}>Voltar ao carrinho</button><button type="button" className="checkout__button" disabled={!cart.canSubmit || pending || !canPay} onClick={submitOrder}>{pending ? 'Confirmando…' : isMercadoPago ? 'Ir para o Mercado Pago' : 'Confirmar pedido'}</button></div>
+            {pixBelowMinimum && <p className="checkout__error" role="status">{pixMinimumNotice} Adicione itens ou ajuste a promoção.</p>}
+            {error && !pixBelowMinimum && <p className="checkout__error" role="alert">{error}</p>}
+            <div className="checkout__actions"><button type="button" className="checkout__button checkout__button--secondary" onClick={backToCart}>Voltar ao carrinho</button><button type="button" className="checkout__button" disabled={!cart.canSubmit || pending || !canPay || pixBelowMinimum} onClick={submitOrder}>{pending ? 'Confirmando…' : isMercadoPago ? 'Ir para o Mercado Pago' : 'Confirmar pedido'}</button></div>
             {pending && <p className="checkout__loading" role="status">Enviando seu pedido com segurança…</p>}
             <p className="checkout__secure-note">Ao enviar, o servidor valida novamente o preço e o estoque.</p>
           </section>

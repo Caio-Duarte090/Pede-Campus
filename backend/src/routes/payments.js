@@ -2,12 +2,14 @@ import { Router } from 'express';
 import { providerConfig } from '../services/mercadoPagoService.js';
 import { AsaasError, createAsaasCheckout, getExistingAsaasCheckout, isAsaasSandboxEnabled } from '../services/asaasService.js';
 
+import { minimumAsaasPixCents } from '../services/asaasPixPolicy.js';
+
 const router = Router();
 
 router.get('/config', (_request, response, next) => {
   if (providerConfig().provider !== 'asaas') return next();
   response.set('Cache-Control', 'no-store');
-  return response.json({ provider: 'asaas', enabled: isAsaasSandboxEnabled(), testMode: true });
+  return response.json({ provider: 'asaas', enabled: isAsaasSandboxEnabled(), testMode: true, minimumPixCents: minimumAsaasPixCents });
 });
 
 function requireAsaasOrder(request, response, next) {

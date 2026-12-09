@@ -1,6 +1,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { pool } from '../db/pool.js';
+import { minimumAsaasPixCents, minimumAsaasPixMessage } from './asaasPixPolicy.js';
 
 const MAX_INT = 2147483647;
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
@@ -268,6 +269,9 @@ export async function createOrder({
     }
     const subtotalCents = total;
     total -= discountCents;
+    if (paymentMethod === 'pix' && total < BigInt(minimumAsaasPixCents)) {
+      throw new OrderError(422, minimumAsaasPixMessage);
+    }
 
     const pickupCode = `RET-${randomBytes(6).toString('hex').toUpperCase()}`;
 
